@@ -1,0 +1,212 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gestao_financeira_inteligente/dados/erros.dart';
+import 'package:gestao_financeira_inteligente/dados/modelos.dart';
+import 'package:gestao_financeira_inteligente/dados/repositorio.dart';
+import 'package:gestao_financeira_inteligente/dados/sessao.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'apoio.dart';
+
+const _cookie = '__Secure-neon-auth.session_token=abc.def%3D';
+final _daquiAPouco = DateTime.now().add(const Duration(minutes: 15));
+
+http.Response _json(Object? corpo, [int status = 200, Map<String, String> cabecalhos = const {}]) =>
+    http.Response(
+      jsonEncode(corpo),
+      status,
+      headers: {'content-type': 'application/json; charset=utf-8', ...cabecalhos},
+    );
+
+Matcher _falha(Falha f) => throwsA(isA<ErroApp>().having((e) => e.falha, 'falha', f));
+
+void main() {
+  group('Sessao', () {
+    test('entra, guarda só o cookie de sessão e pede o JWT', () async {
+      final cofre = CofreFalso();
+      final pedidos = <http.Request>[];
+      final sessao = Sessao(
+        url: 'https://auth',
+        cofre: cofre,
+        cliente: MockClient((r) async {
+          pedidos.add(r);
+          if (r.url.path == '/sign-in/email') {
+            return _json(
+              {
+                'user': {'name': 'Eric Ikeda', 'email': 'eric@exemplo.com'},
+              },
+              200,
+              {
+                'set-cookie':
+                    'outro=1; Path=/,$_cookie; Path=/; Expires=Wed, 01 Jan 2027 00:00:00 GMT',
+              },
+            );
+          }
+          return _json({'user': <String, Object>{}}, 200, {'set-auth-jwt': jwtFalso(_daquiAPouco)});
+        }),
+      );
+      await sessao.iniciar();
+      expect(sessao.estado, EstadoSessao.fora);
+
+      await sessao.entrar(' eric@exemplo.com ', 'segredo123');
+      expect(sessao.estado, EstadoSessao.dentro);
+      expect(sessao.primeiroNome, 'Eric');
+      expect(cofre.valor, isNot(contains('segredo123')));
+      expect(jsonDecode(pedidos.first.body), containsPair('email', 'eric@exemplo.com'));
+      expect(pedidos.first.headers['Origin'], 'https://localhost');
+
+      // Duas chamadas simultâneas usam uma única renovação.
+      await Future.wait([sessao.token(), sessao.token()]);
+      await sessao.token();
+      expect(pedidos, hasLength(2));
+      expect(pedidos.last.headers['Cookie'], _cookie);
+    });
+
+    test('sessão vencida no servidor leva ao login', () async {
+      final cofre = CofreFalso(jsonEncode({'cookie': _cookie, 'nome': 'E', 'email': 'e@e.co'}));
+      final sessao = Sessao(cofre: cofre, cliente: MockClient((_) async => _json(null)));
+      await sessao.iniciar();
+      expect(sessao.estado, EstadoSessao.dentro);
+      await expectLater(sessao.token(), _falha(Falha.sessaoExpirada));
+      expect(sessao.estado, EstadoSessao.fora);
+      expect(cofre.valor, isNull);
+    });
+
+    test('sem internet continua logado', () async {
+      final sessao = Sessao(
+        cofre: CofreFalso(jsonEncode({'cookie': _cookie, 'nome': 'E', 'email': 'e@e.co'})),
+        cliente: MockClient((_) async => throw http.ClientException('sem rede')),
+      );
+      await sessao.iniciar();
+      await expectLater(sessao.token(), _falha(Falha.semConexao));
+      expect(sessao.estado, EstadoSessao.dentro);
+    });
+
+    test('traduz erros do login', () async {
+      Future<void> tentar(int status, String codigo) => Sessao(
+        cofre: CofreFalso(),
+        cliente: MockClient((_) async => _json({'code': codigo}, status)),
+      ).entrar('a@b.co', '12345678');
+      await expectLater(tentar(401, 'INVALID_EMAIL_OR_PASSWORD'), _falha(Falha.credenciais));
+      await expectLater(
+        tentar(422, 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL'),
+        _falha(Falha.emailEmUso),
+      );
+      await expectLater(tentar(429, ''), _falha(Falha.muitasTentativas));
+    });
+  });
+
+  group('RepositorioNeon', () {
+    Future<(RepositorioNeon, List<http.Request>)> criar(
+      http.Response? Function(http.Request) responder,
+    ) async {
+      final pedidos = <http.Request>[];
+      final sessao = Sessao(
+        cofre: CofreFalso(jsonEncode({'cookie': _cookie, 'nome': 'E', 'email': 'e@e.co'})),
+        cliente: MockClient((_) async => _json({}, 200, {'set-auth-jwt': jwtFalso(_daquiAPouco)})),
+      );
+      await sessao.iniciar();
+      final repo = RepositorioNeon(
+        sessao,
+        url: 'https://api/rest/v1',
+        cliente: MockClient((r) async {
+          pedidos.add(r);
+          return responder(r) ??
+              switch (r.url.path) {
+                '/rest/v1/rpc/preparar_usuario' => http.Response('', 204),
+                '/rest/v1/contas' => _json([
+                  {'id': 'c1'},
+                ]),
+                '/rest/v1/categorias' => _json([
+                  {'id': 'k1', 'nome': 'Mão de obra', 'tipo': 'receita', 'icone': 'servico'},
+                ]),
+                _ => _json(<Object>[]),
+              };
+        }),
+      );
+      return (repo, pedidos);
+    }
+
+    test('prepara o usuário uma vez e grava na conta principal', () async {
+      final (repo, pedidos) = await criar(
+        (r) => r.method == 'POST' && r.url.path.endsWith('/movimentos')
+            ? http.Response('', 201)
+            : null,
+      );
+      await Future.wait([
+        repo.movimentos(const FiltroMovimentos()),
+        repo.evolucao(DateTime(2025, 11), 5),
+      ]);
+      expect(pedidos.where((r) => r.url.path.endsWith('preparar_usuario')), hasLength(1));
+
+      await repo.salvarMovimento(
+        Movimento(
+          tipo: Tipo.receita,
+          centavos: 186305,
+          descricao: 'Notebook',
+          quando: DateTime(2025, 11, 23, 12, 29),
+          categoriaId: 'k1',
+        ),
+      );
+      expect(jsonDecode(pedidos.last.body), {
+        'tipo': 'receita',
+        'valor': '1863.05',
+        'descricao': 'Notebook',
+        'categoria_id': 'k1',
+        'data_hora': '2025-11-23T12:29:00',
+        'conta_id': 'c1',
+      });
+      expect(pedidos.last.headers['Authorization'], startsWith('Bearer '));
+    });
+
+    test('token recusado é renovado e a chamada repetida', () async {
+      var recusas = 0;
+      final (repo, _) = await criar((r) {
+        if (r.url.path.endsWith('/saldos_contas') && recusas++ == 0) {
+          return http.Response('{}', 401);
+        }
+        return null;
+      });
+      expect(await repo.contas(), isEmpty);
+      expect(recusas, 2);
+    });
+
+    test('depois de uma falha, tenta preparar de novo', () async {
+      var falhar = true;
+      final (repo, _) = await criar((r) => falhar ? http.Response('erro', 500) : null);
+      await expectLater(repo.contas(), _falha(Falha.desconhecida));
+      falhar = false;
+      expect(await repo.contas(), isEmpty);
+    });
+
+    test('explica nome repetido e item em uso', () async {
+      final (repo, _) = await criar(
+        (r) => r.url.path.endsWith('/contas') && r.method != 'GET'
+            ? _json({'code': r.method == 'DELETE' ? '23503' : '23505'}, 409)
+            : null,
+      );
+      await expectLater(repo.salvarConta(nome: 'Banco'), _falha(Falha.nomeRepetido));
+      await expectLater(repo.excluirConta('x'), _falha(Falha.emUso));
+    });
+
+    test('monta os filtros e codifica a busca', () async {
+      final (repo, pedidos) = await criar((_) => null);
+      await repo.movimentos(
+        FiltroMovimentos(tipo: Tipo.receita, mes: DateTime(2025, 12), busca: 'mão de "100%'),
+      );
+      final consulta = pedidos.last.url.queryParametersAll;
+      expect(consulta['data_hora'], ['gte.2025-12-01T00:00:00', 'lt.2026-01-01T00:00:00']);
+      expect(consulta['tipo'], ['eq.receita']);
+      expect(consulta['or'], ['(descricao.ilike."*mão de _100_*")']);
+      expect(pedidos.last.url.toString(), isNot(contains('+')));
+
+      await repo.movimentos(const FiltroMovimentos(busca: 'mão'));
+      expect(
+        pedidos.last.url.queryParameters['or'],
+        '(descricao.ilike."*mão*",categoria_id.in.(k1))',
+      );
+    });
+  });
+}

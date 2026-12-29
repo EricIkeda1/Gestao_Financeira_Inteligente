@@ -1,0 +1,214 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gestao_financeira_inteligente/dados/erros.dart';
+import 'package:gestao_financeira_inteligente/dados/modelos.dart';
+import 'package:gestao_financeira_inteligente/telas/formulario.dart';
+import 'package:gestao_financeira_inteligente/telas/movimentos.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'apoio.dart';
+
+String rs(String valor) => 'R\$\u00A0$valor';
+
+void main() {
+  setUpAll(carregarFontes);
+
+  testWidgets('Início mostra os totais do mês', (tester) async {
+    await abrirApp(tester);
+    expect(find.text('Olá, Eric! 👋'), findsOneWidget);
+    expect(find.text(rs('7.495,00')), findsOneWidget);
+    expect(find.text(rs('1.080,00')), findsOneWidget);
+    expect(find.text(rs('6.415,00')), findsOneWidget);
+    await tester.tap(find.byTooltip('Mês anterior'));
+    await tester.pumpAndSettle();
+    expect(find.text('Outubro 2025'), findsOneWidget);
+    expect(find.text(rs('6.100,00')), findsOneWidget);
+  });
+
+  testWidgets('adiciona uma despesa e atualiza o Início', (tester) async {
+    final repo = await abrirApp(tester);
+    await tester.tap(find.byTooltip('Adicionar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Despesa'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adicionar despesa'), findsOneWidget);
+    expect(find.text('23/Nov/2025'), findsOneWidget);
+    expect(find.text('19:06'), findsOneWidget);
+
+    final salvar = find.widgetWithText(FilledButton, 'Salvar');
+    await tester.ensureVisible(salvar);
+    await tester.tap(salvar);
+    await tester.pumpAndSettle();
+    expect(find.text('Informe um valor.'), findsOneWidget);
+    expect(find.text('Escolha uma categoria.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '12345');
+    await tester.tap(find.text('Escolha uma categoria'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vendas'), findsNothing);
+    await tester.tap(find.text('Mercado').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(salvar);
+    await tester.tap(salvar);
+    await tester.pumpAndSettle();
+
+    expect(repo.itens.last.centavos, 12345);
+    expect(repo.itens.last.tipo, Tipo.despesa);
+    expect(find.text(rs('1.203,45')), findsOneWidget);
+  });
+
+  testWidgets('erro ao salvar mantém o que foi digitado', (tester) async {
+    final repo = await abrirApp(tester);
+    await tester.ensureVisible(find.text('Notebook Lenovo i5 usado'));
+    await tester.tap(find.text('Notebook Lenovo i5 usado'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editar receita'), findsOneWidget);
+    repo.falharCom = const ErroApp(Falha.semConexao);
+    await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sem conexão'), findsOneWidget);
+    expect(find.byType(TelaFormulario), findsOneWidget);
+    expect(find.text('1.863,00'), findsOneWidget);
+  });
+
+  testWidgets('Movimentos agrupa por dia, filtra, busca e exclui', (tester) async {
+    final repo = await abrirApp(tester);
+    await tester.tap(find.text('Ver todos'));
+    await tester.pumpAndSettle();
+    final tela = find.byType(TelaMovimentos);
+    Finder na(String texto) => find.descendant(of: tela, matching: find.text(texto));
+    expect(na('Hoje • 23 de novembro'), findsOneWidget);
+    expect(na('Ontem • 22 de novembro'), findsOneWidget);
+
+    await tester.tap(na('Despesas'));
+    await tester.pumpAndSettle();
+    expect(na('Hoje • 23 de novembro'), findsNothing);
+    expect(na('Compras do mês'), findsOneWidget);
+
+    await tester.tap(na('Todos'));
+    await tester.tap(find.byTooltip('Buscar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.descendant(of: tela, matching: find.byType(TextField)), 'ssd');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(na('Transferir SSD do Pc antigo'), findsOneWidget);
+    expect(na('Compras do mês'), findsNothing);
+
+    await tester.tap(na('Transferir SSD do Pc antigo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Excluir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Excluir'));
+    await tester.pumpAndSettle();
+    expect(repo.itens.any((m) => m.descricao.contains('SSD')), isFalse);
+    expect(na('Nenhum lançamento encontrado.'), findsOneWidget);
+  });
+
+  testWidgets('lista longa carrega por partes', (tester) async {
+    final repo = RepositorioFalso(comDados: false);
+    for (var i = 0; i < 120; i++) {
+      repo.itens.add(
+        Movimento(
+          id: '$i',
+          tipo: Tipo.receita,
+          centavos: 100,
+          descricao: 'item $i',
+          quando: agoraFixo.subtract(Duration(hours: i * 7)),
+          categoriaId: 'vendas',
+        ),
+      );
+    }
+    await abrirApp(tester, repositorio: repo);
+    await tester.tap(find.text('Ver todos'));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(
+      find.text('item 119'),
+      find.byType(ListView).last,
+      const Offset(0, -500),
+      maxIteration: 100,
+    );
+    expect(find.text('item 119'), findsOneWidget);
+  });
+
+  testWidgets('Relatórios: as três visões abrem', (tester) async {
+    await abrirApp(tester);
+    await tester.tap(find.text('Relatórios').last);
+    await tester.pumpAndSettle();
+    expect(find.text('(87,4%)'), findsOneWidget);
+    expect(find.text('8K'), findsOneWidget);
+    await tester.tap(find.text('Categorias'));
+    await tester.pumpAndSettle();
+    expect(find.text('59,3%'), findsOneWidget);
+    await tester.tap(find.text('Evolução'));
+    await tester.pumpAndSettle();
+    expect(find.text('- ${rs('450,00')}'), findsOneWidget);
+  });
+
+  testWidgets('Opções: idioma, moeda e sair', (tester) async {
+    await abrirApp(tester);
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Formato de moeda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Dólar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Idioma'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit categories'), findsOneWidget);
+    await tester.voltar();
+    expect(find.text('US\$\u00A07,495.00'), findsOneWidget);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Sign out'), 200);
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to your account'), findsOneWidget);
+  });
+
+  testWidgets('erro ao carregar oferece nova tentativa', (tester) async {
+    final repo = RepositorioFalso()..falharCom = const ErroApp(Falha.semConexao);
+    await abrirApp(tester, repositorio: repo);
+    expect(find.textContaining('Sem conexão'), findsOneWidget);
+    repo.falharCom = null;
+    await tester.tap(find.text('Tentar de novo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Olá, Eric! 👋'), findsOneWidget);
+  });
+
+  testWidgets('login valida os campos', (tester) async {
+    await abrirApp(tester, logado: false);
+    await tester.tap(find.text('Não tem conta? Criar agora'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Criar conta'));
+    await tester.pumpAndSettle();
+    expect(find.text('Diga seu nome.'), findsOneWidget);
+    expect(find.text('Digite um e-mail válido.'), findsOneWidget);
+    expect(find.text('A senha tem pelo menos 8 caracteres.'), findsOneWidget);
+  });
+
+  testWidgets('tela pequena com letra grande não estoura', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await abrirApp(tester, tela: const Size(320, 640));
+    for (final aba in ['Movimentos', 'Relatórios']) {
+      await tester.tap(find.text(aba).last);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Categorias'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Transferências'));
+    await tester.pumpAndSettle();
+  });
+}
+
+extension on WidgetTester {
+  Future<void> voltar() async {
+    await tap(find.byIcon(Icons.arrow_back_rounded).last);
+    await pumpAndSettle();
+  }
+}

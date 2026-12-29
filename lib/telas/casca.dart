@@ -1,0 +1,220 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../dados/modelos.dart';
+import '../escopo.dart';
+import '../tema.dart';
+import '../widgets/comuns.dart';
+import 'formulario.dart';
+import 'inicio.dart';
+import 'movimentos.dart';
+import 'opcoes.dart';
+import 'relatorios.dart';
+
+/// Abas principais e a barra inferior com o botão "+".
+class Casca extends StatefulWidget {
+  const Casca({super.key});
+
+  @override
+  State<Casca> createState() => _CascaState();
+}
+
+class _CascaState extends State<Casca> {
+  int _aba = 0;
+  final _visitadas = {0};
+  late DateTime _mes = inicioDoMes(context.agora);
+
+  void _irPara(int aba) => setState(() {
+    _aba = aba;
+    _visitadas.add(aba);
+  });
+
+  void _mudarMes(DateTime mes) => setState(() => _mes = mes);
+
+  @override
+  Widget build(BuildContext context) {
+    void voltar() => _irPara(0);
+    return PopScope(
+      canPop: _aba == 0,
+      onPopInvokedWithResult: (saiu, _) {
+        if (!saiu) voltar();
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _aba,
+          children: [
+            TelaInicio(mes: _mes, aoMudarMes: _mudarMes, aoAbrirAba: _irPara),
+            if (_visitadas.contains(1)) TelaMovimentos(aoVoltar: voltar) else const SizedBox(),
+            if (_visitadas.contains(2))
+              TelaRelatorios(mes: _mes, aoMudarMes: _mudarMes, aoVoltar: voltar)
+            else
+              const SizedBox(),
+          ],
+        ),
+        bottomNavigationBar: _BarraInferior(
+          aba: _aba,
+          aoEscolher: _irPara,
+          aoAdicionar: () => _escolherLancamento(context),
+          aoAbrirMais: () =>
+              Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TelaOpcoes())),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _escolherLancamento(BuildContext context) async {
+    final c = context.cores;
+    final tipo = await showModalBottomSheet<Tipo>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TituloDaFolha(context.t('O que você quer lançar?', 'What do you want to add?')),
+            for (final tipo in Tipo.values)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                leading: CircleAvatar(
+                  backgroundColor: tipo == Tipo.receita ? c.verde : c.rosa,
+                  foregroundColor: Cores.sobreVivo,
+                  child: Icon(tipo == Tipo.receita ? Icons.add : Icons.remove),
+                ),
+                title: Text(
+                  tipo == Tipo.receita
+                      ? context.t('Receita', 'Income')
+                      : context.t('Despesa', 'Expense'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                onTap: () => Navigator.pop(context, tipo),
+              ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+    if (tipo != null && context.mounted) await abrirFormulario(context, tipo);
+  }
+}
+
+class _BarraInferior extends StatelessWidget {
+  const _BarraInferior({
+    required this.aba,
+    required this.aoEscolher,
+    required this.aoAdicionar,
+    required this.aoAbrirMais,
+  });
+
+  final int aba;
+  final ValueChanged<int> aoEscolher;
+  final VoidCallback aoAdicionar;
+  final VoidCallback aoAbrirMais;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.barra,
+        border: Border(top: BorderSide(color: c.linha)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Align(
+          // Sem isto, o Align cresceria até ocupar a tela inteira.
+          heightFactor: 1,
+          child: Container(
+            height: 72,
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Row(
+              children: [
+                _item(context, 0, Icons.home_outlined, context.t('Início', 'Home')),
+                _item(
+                  context,
+                  1,
+                  Icons.format_list_bulleted_rounded,
+                  context.t('Movimentos', 'Entries'),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Tooltip(
+                      message: context.t('Adicionar', 'Add'),
+                      child: Material(
+                        color: c.destaque,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: aoAdicionar,
+                          child: SizedBox.square(
+                            dimension: 52,
+                            child: Icon(Icons.add_rounded, size: 28, color: c.sobreDestaque),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                _item(context, 2, Icons.bar_chart_rounded, context.t('Relatórios', 'Reports')),
+                _item(context, null, Icons.more_horiz_rounded, context.t('Mais', 'More')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _item(BuildContext context, int? indice, IconData icone, String nome) {
+    final c = context.cores;
+    final ativo = indice == aba;
+    final cor = !ativo
+        ? c.texto
+        : c.escuro
+        ? c.sobreDestaque
+        : c.destaque;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: ativo,
+        label: nome,
+        excludeSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+          child: Material(
+            color: !ativo
+                ? Colors.transparent
+                : c.escuro
+                ? c.destaque
+                : c.destaqueSuave,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: indice == null ? aoAbrirMais : () => aoEscolher(indice),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icone, color: cor, size: 24),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        nome,
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cor,
+                          fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

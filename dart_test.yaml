@@ -1,0 +1,5 @@
+tags:
+  capturas:
+    # Gera as imagens de docs/telas. Rode com:
+    # flutter test --run-skipped --tags capturas --update-goldens
+    skip: "Só para gerar as imagens da documentação."

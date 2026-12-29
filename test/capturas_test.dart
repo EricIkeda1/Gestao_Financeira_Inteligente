@@ -1,0 +1,58 @@
+@Tags(['capturas'])
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gestao_financeira_inteligente/main.dart';
+import 'package:gestao_financeira_inteligente/telas/formulario.dart';
+
+import 'apoio.dart';
+
+/// Fotografa as telas nos dois modos, com os mesmos dados do desenho original.
+void main() {
+  setUpAll(carregarFontes);
+
+  for (final modo in ['dark', 'light']) {
+    Future<void> foto(String nome) => expectLater(
+      find.byType(AppFinanceiro),
+      matchesGoldenFile('../docs/telas/${nome}_$modo.png'),
+    );
+
+    testWidgets('capturas $modo', (tester) async {
+      await abrirApp(tester, preferencias: {'tema': modo});
+      await foto('1_inicio');
+
+      await tester.tap(find.text('Despesa'));
+      await tester.pumpAndSettle();
+      await foto('2_despesa');
+      await tester.tap(find.byTooltip('Voltar').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(TelaFormulario), findsNothing);
+
+      await tester.tap(find.text('Movimentos').last);
+      await tester.pumpAndSettle();
+      await foto('3_movimentos');
+
+      await tester.tap(find.text('Relatórios').last);
+      await tester.pumpAndSettle();
+      await foto('4_relatorios');
+      await tester.tap(find.text('Categorias'));
+      await tester.pumpAndSettle();
+      await foto('6_categorias');
+      await tester.tap(find.text('Evolução'));
+      await tester.pumpAndSettle();
+      await foto('7_evolucao');
+
+      await tester.tap(find.text('Mais'));
+      await tester.pumpAndSettle();
+      await foto('5_opcoes');
+      await tester.tap(find.text('Transferências'));
+      await tester.pumpAndSettle();
+      await foto('8_transferencias');
+    });
+
+    testWidgets('captura do login $modo', (tester) async {
+      await abrirApp(tester, preferencias: {'tema': modo}, logado: false);
+      await foto('0_entrar');
+    });
+  }
+}

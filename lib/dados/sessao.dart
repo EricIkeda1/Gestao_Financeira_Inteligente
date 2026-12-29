@@ -1,0 +1,271 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+import '../config.dart';
+import 'erros.dart';
+
+/// Onde a sessão fica guardada entre uma abertura e outra do app.
+abstract interface class Cofre {
+  Future<String?> ler();
+  Future<void> gravar(String? valor);
+}
+
+/// Keychain no iOS, Keystore no Android.
+class CofreSeguro implements Cofre {
+  static const _chave = 'sessao_neon';
+  final _armazenamento = const FlutterSecureStorage();
+
+  @override
+  Future<String?> ler() => _armazenamento.read(key: _chave);
+
+  @override
+  Future<void> gravar(String? valor) => valor == null
+      ? _armazenamento.delete(key: _chave)
+      : _armazenamento.write(key: _chave, value: valor);
+}
+
+enum EstadoSessao { carregando, fora, dentro }
+
+/// Login pelo Neon Auth (REST).
+///
+/// O servidor devolve um cookie de sessão de longa duração. Com ele, o app pede
+/// um JWT de cerca de 15 minutos, que a Data API aceita e o RLS usa para saber
+/// quem é o usuário.
+class Sessao extends ChangeNotifier {
+  Sessao({http.Client? cliente, Cofre? cofre, this.url = neonAuthUrl, DateTime Function()? agora})
+    : _http = cliente ?? http.Client(),
+      _cofre = cofre ?? CofreSeguro(),
+      _agora = agora ?? DateTime.now;
+
+  final http.Client _http;
+  final Cofre _cofre;
+  final String url;
+  final DateTime Function() _agora;
+
+  EstadoSessao _estado = EstadoSessao.carregando;
+  EstadoSessao get estado => _estado;
+
+  String _nome = '';
+  String get nome => _nome;
+  String get primeiroNome => _nome.trim().split(RegExp(r'\s+')).first;
+
+  String _email = '';
+  String get email => _email;
+
+  String? _cookie;
+  String? _jwt;
+  DateTime? _jwtExpira;
+  Future<String>? _renovacao;
+
+  /// Muda a cada entrada ou saída; descarta respostas de uma sessão anterior.
+  int _geracao = 0;
+
+  Future<void> iniciar() async {
+    try {
+      final salvo = await _cofre.ler();
+      if (salvo != null) {
+        final dados = jsonDecode(salvo) as Map<String, dynamic>;
+        _cookie = dados['cookie'] as String;
+        _nome = dados['nome'] as String;
+        _email = dados['email'] as String;
+      }
+    } catch (_) {
+      // Dados ilegíveis (ex.: backup restaurado em outro aparelho).
+      _cookie = null;
+      await _cofre.gravar(null).catchError((_) {});
+    }
+    _estado = _cookie == null ? EstadoSessao.fora : EstadoSessao.dentro;
+    notifyListeners();
+  }
+
+  Future<void> entrar(String email, String senha) =>
+      _autenticar('/sign-in/email', {'email': email.trim(), 'password': senha});
+
+  Future<void> cadastrar(String nome, String email, String senha) => _autenticar('/sign-up/email', {
+    'name': nome.trim(),
+    'email': email.trim(),
+    'password': senha,
+  });
+
+  Future<void> pedirCodigo(String email) async {
+    await _enviar('/email-otp/send-verification-otp', {
+      'email': email.trim(),
+      'type': 'forget-password',
+    });
+  }
+
+  Future<void> trocarSenha(String email, String codigo, String novaSenha) async {
+    await _enviar('/email-otp/reset-password', {
+      'email': email.trim(),
+      'otp': codigo.trim(),
+      'password': novaSenha,
+    });
+  }
+
+  Future<void> sair() async {
+    final cookie = _cookie;
+    await _encerrar();
+    if (cookie == null) return;
+    try {
+      await _enviar('/sign-out', const {}, cookie: cookie);
+    } on ErroApp {
+      // A sessão local já foi apagada; a do servidor expira sozinha.
+    }
+  }
+
+  /// JWT válido por pelo menos mais um minuto.
+  Future<String> token({bool forcar = false}) {
+    final expira = _jwtExpira;
+    if (!forcar &&
+        _jwt != null &&
+        expira != null &&
+        _agora().isBefore(expira.subtract(const Duration(minutes: 1)))) {
+      return Future.value(_jwt);
+    }
+    return _renovacao ??= _renovar().whenComplete(() => _renovacao = null);
+  }
+
+  Future<String> _renovar() async {
+    final geracao = _geracao;
+    final cookie = _cookie;
+    if (cookie == null) throw const ErroApp(Falha.sessaoExpirada);
+
+    final resposta = await _tentar(
+      () => _http.get(
+        Uri.parse('$url/get-session'),
+        headers: {'Origin': origemConfiavel, 'Cookie': cookie},
+      ),
+    );
+    if (geracao != _geracao) throw const ErroApp(Falha.sessaoExpirada);
+
+    final corpo = _json(resposta);
+    final semSessao = resposta.statusCode == 401 || (resposta.statusCode == 200 && corpo == null);
+    if (semSessao) {
+      await _encerrar();
+      throw const ErroApp(Falha.sessaoExpirada);
+    }
+    final jwt = resposta.headers['set-auth-jwt'];
+    if (resposta.statusCode != 200 || jwt == null) {
+      throw ErroApp(Falha.desconhecida, 'get-session ${resposta.statusCode}');
+    }
+
+    final novoCookie = lerCookieDeSessao(resposta.headers['set-cookie']);
+    if (novoCookie != null && novoCookie != _cookie) {
+      _cookie = novoCookie;
+      await _gravar();
+    }
+    _jwt = jwt;
+    _jwtExpira = validadeDoJwt(jwt);
+    return jwt;
+  }
+
+  Future<void> _autenticar(String caminho, Map<String, String> dados) async {
+    final resposta = await _enviar(caminho, dados);
+    final cookie = lerCookieDeSessao(resposta.headers['set-cookie']);
+    final corpo = _json(resposta);
+    final usuario = corpo is Map<String, dynamic> ? corpo['user'] : null;
+    if (cookie == null || usuario is! Map<String, dynamic>) {
+      throw const ErroApp(Falha.desconhecida, 'resposta sem sessão');
+    }
+    _geracao++;
+    _renovacao = null;
+    _jwt = null;
+    _jwtExpira = null;
+    _cookie = cookie;
+    _nome = usuario['name'] as String? ?? '';
+    _email = usuario['email'] as String? ?? '';
+    await _gravar();
+    _estado = EstadoSessao.dentro;
+    notifyListeners();
+  }
+
+  Future<void> _encerrar() async {
+    _geracao++;
+    _renovacao = null;
+    _cookie = null;
+    _jwt = null;
+    _jwtExpira = null;
+    _nome = '';
+    _email = '';
+    _estado = EstadoSessao.fora;
+    try {
+      await _cofre.gravar(null);
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  Future<void> _gravar() =>
+      _cofre.gravar(jsonEncode({'cookie': _cookie, 'nome': _nome, 'email': _email}));
+
+  Future<http.Response> _enviar(String caminho, Map<String, String> dados, {String? cookie}) async {
+    final resposta = await _tentar(
+      () => _http.post(
+        Uri.parse('$url$caminho'),
+        headers: {'Content-Type': 'application/json', 'Origin': origemConfiavel, 'Cookie': ?cookie},
+        body: jsonEncode(dados),
+      ),
+    );
+    if (resposta.statusCode >= 200 && resposta.statusCode < 300) return resposta;
+
+    final corpo = _json(resposta);
+    final codigo = corpo is Map<String, dynamic> ? '${corpo['code'] ?? ''}' : '';
+    throw ErroApp(_falhaDe(resposta.statusCode, codigo), '$caminho $codigo');
+  }
+
+  static Falha _falhaDe(int status, String codigo) {
+    if (status == 429) return Falha.muitasTentativas;
+    if (codigo.startsWith('USER_ALREADY_EXISTS')) return Falha.emailEmUso;
+    return switch (codigo) {
+      'INVALID_EMAIL_OR_PASSWORD' => Falha.credenciais,
+      'INVALID_EMAIL' => Falha.emailInvalido,
+      'PASSWORD_TOO_SHORT' => Falha.senhaCurta,
+      'INVALID_OTP' || 'OTP_EXPIRED' => Falha.codigoInvalido,
+      'TOO_MANY_ATTEMPTS' => Falha.muitasTentativas,
+      _ => Falha.desconhecida,
+    };
+  }
+
+  static Object? _json(http.Response r) {
+    try {
+      return jsonDecode(utf8.decode(r.bodyBytes));
+    } on FormatException {
+      return const <String, dynamic>{};
+    }
+  }
+}
+
+/// Extrai "nome=valor" do cookie de sessão, ignorando os demais cookies.
+@visibleForTesting
+String? lerCookieDeSessao(String? cabecalho) {
+  if (cabecalho == null) return null;
+  final achado = RegExp(r'([\w.-]*session_token)=([^;,\s]+)').firstMatch(cabecalho);
+  return achado == null ? null : '${achado[1]}=${achado[2]}';
+}
+
+@visibleForTesting
+DateTime validadeDoJwt(String jwt) {
+  final carga = utf8.decode(base64Url.decode(base64Url.normalize(jwt.split('.')[1])));
+  final exp = (jsonDecode(carga) as Map<String, dynamic>)['exp'] as int;
+  return DateTime.fromMillisecondsSinceEpoch(exp * 1000);
+}
+
+/// Executa a chamada e transforma queda de rede em [Falha.semConexao].
+/// O prazo é folgado porque o Neon suspende o banco ocioso e leva um instante
+/// para acordar.
+Future<http.Response> _tentar(Future<http.Response> Function() chamada) async {
+  try {
+    return await chamada().timeout(const Duration(seconds: 25));
+  } on TimeoutException {
+    throw const ErroApp(Falha.semConexao, 'tempo esgotado');
+  } on http.ClientException catch (e) {
+    throw ErroApp(Falha.semConexao, e.message);
+  }
+}
+
+/// Mesma proteção, para a Data API.
+Future<http.Response> tentarChamada(Future<http.Response> Function() chamada) => _tentar(chamada);

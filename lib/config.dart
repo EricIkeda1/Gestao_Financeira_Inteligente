@@ -1,0 +1,20 @@
+/// Endereços públicos do projeto Neon "projgestaointeligente".
+///
+/// Não são segredos: quem protege os dados é o login (Neon Auth) somado ao RLS
+/// do banco. A senha do Postgres nunca entra no app.
+/// Para usar outro projeto: `flutter run --dart-define-from-file=neon.json`.
+const neonAuthUrl = String.fromEnvironment(
+  'NEON_AUTH_URL',
+  defaultValue: 'https://ep-rapid-wave-b60ly5mc.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth',
+);
+
+const neonDataApiUrl = String.fromEnvironment(
+  'NEON_DATA_API_URL',
+  defaultValue: 'https://ep-rapid-wave-b60ly5mc.apirest.c-2.sa-east-1.aws.neon.tech/neondb/rest/v1',
+);
+
+/// O Neon Auth exige um cabeçalho Origin confiável; localhost já vem liberado.
+const origemConfiavel = String.fromEnvironment(
+  'NEON_AUTH_ORIGIN',
+  defaultValue: 'https://localhost',
+);
