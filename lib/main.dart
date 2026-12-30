@@ -9,6 +9,7 @@ import 'preferencias.dart';
 import 'telas/casca.dart';
 import 'telas/entrar.dart';
 import 'tema.dart';
+import 'widgets/transicoes.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -86,11 +87,14 @@ class _AppFinanceiroState extends State<AppFinanceiro> {
           ),
           home: ListenableBuilder(
             listenable: widget.sessao,
-            builder: (context, _) => switch (widget.sessao.estado) {
-              EstadoSessao.carregando => const Scaffold(),
-              EstadoSessao.fora => const TelaEntrar(),
-              EstadoSessao.dentro => const Casca(),
-            },
+            builder: (context, _) => AnimatedSwitcher(
+              duration: duracaoPara(context),
+              child: switch (widget.sessao.estado) {
+                EstadoSessao.carregando => const Scaffold(),
+                EstadoSessao.fora => const TelaEntrar(),
+                EstadoSessao.dentro => const Casca(),
+              },
+            ),
           ),
         ),
       ),

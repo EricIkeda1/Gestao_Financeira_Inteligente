@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/telas/formulario.dart';
+import 'package:gestao_financeira_inteligente/telas/inicio.dart';
 import 'package:gestao_financeira_inteligente/telas/movimentos.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -166,6 +167,45 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in to your account'), findsOneWidget);
+  });
+
+  testWidgets('troca de aba e abertura de tela são animadas', (tester) async {
+    await abrirApp(tester);
+    double opacidade(Type tela) => tester
+        .widget<FadeTransition>(
+          find.ancestor(of: find.byType(tela), matching: find.byType(FadeTransition)).first,
+        )
+        .opacity
+        .value;
+
+    await tester.tap(find.text('Ver todos'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // No meio do caminho, a aba que sai e a que entra aparecem juntas.
+    expect(find.byType(TelaInicio), findsOneWidget);
+    expect(opacidade(TelaMovimentos), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(TelaInicio), findsNothing);
+    expect(opacidade(TelaMovimentos), 1);
+
+    await tester.tap(find.text('Notebook Lenovo i5 usado'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(opacidade(TelaFormulario), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(opacidade(TelaFormulario), 1);
+  });
+
+  testWidgets('com animações desativadas, a aba troca na hora', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await abrirApp(tester);
+    await tester.tap(find.text('Ver todos'));
+    await tester.pump();
+    expect(find.byType(TelaInicio), findsNothing);
+    expect(find.byType(TelaMovimentos), findsOneWidget);
   });
 
   testWidgets('erro ao carregar oferece nova tentativa', (tester) async {

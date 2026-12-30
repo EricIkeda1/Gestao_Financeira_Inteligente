@@ -4,6 +4,7 @@ import '../dados/modelos.dart';
 import '../escopo.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../widgets/transicoes.dart';
 import 'formulario.dart';
 import 'inicio.dart';
 import 'movimentos.dart';
@@ -39,9 +40,9 @@ class _CascaState extends State<Casca> {
         if (!saiu) voltar();
       },
       child: Scaffold(
-        body: IndexedStack(
-          index: _aba,
-          children: [
+        body: AbasAnimadas(
+          indice: _aba,
+          abas: [
             TelaInicio(mes: _mes, aoMudarMes: _mudarMes, aoAbrirAba: _irPara),
             if (_visitadas.contains(1)) TelaMovimentos(aoVoltar: voltar) else const SizedBox(),
             if (_visitadas.contains(2))
@@ -166,6 +167,7 @@ class _BarraInferior extends StatelessWidget {
   Widget _item(BuildContext context, int? indice, IconData icone, String nome) {
     final c = context.cores;
     final ativo = indice == aba;
+    final fundo = c.escuro ? c.destaque : c.destaqueSuave;
     final cor = !ativo
         ? c.texto
         : c.escuro
@@ -179,14 +181,15 @@ class _BarraInferior extends StatelessWidget {
         excludeSemantics: true,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
-          child: Material(
-            color: !ativo
-                ? Colors.transparent
-                : c.escuro
-                ? c.destaque
-                : c.destaqueSuave,
-            borderRadius: BorderRadius.circular(14),
-            clipBehavior: Clip.antiAlias,
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: !ativo ? fundo.withValues(alpha: 0) : fundo),
+            duration: duracaoPara(context),
+            builder: (context, cor, conteudo) => Material(
+              color: cor,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: conteudo,
+            ),
             child: InkWell(
               onTap: indice == null ? aoAbrirMais : () => aoEscolher(indice),
               child: Column(

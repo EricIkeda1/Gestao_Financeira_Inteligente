@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'widgets/transicoes.dart';
+
 /// Cor principal do app, com uma variação para cada modo.
 enum Destaque {
   roxo('Roxo', 'Purple', Color(0xFFC08AFC), Color(0xFF7C22E6)),
@@ -167,6 +169,15 @@ ThemeData criarTema(Destaque destaque, Brightness brilho) {
       labelLarge: TextStyle(letterSpacing: 0),
     ),
     scaffoldBackgroundColor: c.fundo,
+    // iPhone e Mac mantêm a transição do sistema, que permite voltar arrastando.
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        ...const PageTransitionsTheme().builders,
+        TargetPlatform.android: const TransicaoSuave(),
+        TargetPlatform.windows: const TransicaoSuave(),
+        TargetPlatform.linux: const TransicaoSuave(),
+      },
+    ),
     extensions: [c],
     dividerTheme: DividerThemeData(color: c.linha, thickness: 1, space: 1),
     inputDecorationTheme: InputDecorationThemeData(
