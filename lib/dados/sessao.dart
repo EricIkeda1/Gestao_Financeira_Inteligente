@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import 'cliente_http.dart';
 import 'erros.dart';
 
 /// Onde a sessão fica guardada entre uma abertura e outra do app.
@@ -36,14 +37,24 @@ enum EstadoSessao { carregando, fora, dentro }
 /// um JWT de cerca de 15 minutos, que a Data API aceita e o RLS usa para saber
 /// quem é o usuário.
 class Sessao extends ChangeNotifier {
-  Sessao({http.Client? cliente, Cofre? cofre, this.url = neonAuthUrl, DateTime Function()? agora})
-    : _http = cliente ?? http.Client(),
+  Sessao({
+    http.Client? cliente,
+    Cofre? cofre,
+    this.url = neonAuthUrl,
+    this.noNavegador = kIsWeb,
+    DateTime Function()? agora,
+  }) : _http = cliente ?? criarClienteDoLogin(),
       _cofre = cofre ?? CofreSeguro(),
       _agora = agora ?? DateTime.now;
 
   final http.Client _http;
   final Cofre _cofre;
   final String url;
+
+  /// No navegador, o cookie fica com ele e o app não consegue ler nem enviar.
+  final bool noNavegador;
+  static const _cookieDoNavegador = 'navegador';
+
   final DateTime Function() _agora;
 
   EstadoSessao _estado = EstadoSessao.carregando;
@@ -135,10 +146,7 @@ class Sessao extends ChangeNotifier {
     if (cookie == null) throw const ErroApp(Falha.sessaoExpirada);
 
     final resposta = await _tentar(
-      () => _http.get(
-        Uri.parse('$url/get-session'),
-        headers: {'Origin': origemConfiavel, 'Cookie': cookie},
-      ),
+      () => _http.get(Uri.parse('$url/get-session'), headers: _cabecalhos(cookie)),
     );
     if (geracao != _geracao) throw const ErroApp(Falha.sessaoExpirada);
 
@@ -148,10 +156,12 @@ class Sessao extends ChangeNotifier {
       await _encerrar();
       throw const ErroApp(Falha.sessaoExpirada);
     }
-    final jwt = resposta.headers['set-auth-jwt'];
-    if (resposta.statusCode != 200 || jwt == null) {
+    if (resposta.statusCode != 200) {
       throw ErroApp(Falha.desconhecida, 'get-session ${resposta.statusCode}');
     }
+    // O navegador pode esconder esse cabeçalho; aí o token vem de /token.
+    final jwt = resposta.headers['set-auth-jwt'] ?? await _pedirToken(cookie);
+    if (geracao != _geracao) throw const ErroApp(Falha.sessaoExpirada);
 
     final novoCookie = lerCookieDeSessao(resposta.headers['set-cookie']);
     if (novoCookie != null && novoCookie != _cookie) {
@@ -163,9 +173,27 @@ class Sessao extends ChangeNotifier {
     return jwt;
   }
 
+  Future<String> _pedirToken(String cookie) async {
+    final resposta = await _tentar(
+      () => _http.get(Uri.parse('$url/token'), headers: _cabecalhos(cookie)),
+    );
+    final corpo = _json(resposta);
+    final token = corpo is Map<String, dynamic> ? corpo['token'] : null;
+    if (token is! String) {
+      throw ErroApp(Falha.desconhecida, 'token ${resposta.statusCode}');
+    }
+    return token;
+  }
+
+  /// O navegador preenche Origin e Cookie sozinho e não aceita que o app os mude.
+  Map<String, String> _cabecalhos([String? cookie]) =>
+      noNavegador ? const {} : {'Origin': origemConfiavel, 'Cookie': ?cookie};
+
   Future<void> _autenticar(String caminho, Map<String, String> dados) async {
     final resposta = await _enviar(caminho, dados);
-    final cookie = lerCookieDeSessao(resposta.headers['set-cookie']);
+    final cookie = noNavegador
+        ? _cookieDoNavegador
+        : lerCookieDeSessao(resposta.headers['set-cookie']);
     final corpo = _json(resposta);
     final usuario = corpo is Map<String, dynamic> ? corpo['user'] : null;
     if (cookie == null || usuario is! Map<String, dynamic>) {
@@ -206,7 +234,7 @@ class Sessao extends ChangeNotifier {
     final resposta = await _tentar(
       () => _http.post(
         Uri.parse('$url$caminho'),
-        headers: {'Content-Type': 'application/json', 'Origin': origemConfiavel, 'Cookie': ?cookie},
+        headers: {'Content-Type': 'application/json', ..._cabecalhos(cookie)},
         body: jsonEncode(dados),
       ),
     );

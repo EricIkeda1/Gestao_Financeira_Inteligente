@@ -17,10 +17,18 @@ App em Flutter para controlar receitas e despesas, com banco de dados Neon (Post
 
 ## Como rodar
 
-Você precisa do [Flutter](https://docs.flutter.dev/get-started/install) 3.50 ou mais novo e de um celular Android/iPhone ou emulador.
+Você precisa do [Flutter](https://docs.flutter.dev/get-started/install) 3.50 ou mais novo.
+
+No computador, pelo Chrome (a porta fixa mantém você conectado entre uma vez e outra):
 
 ```bash
 flutter pub get
+flutter run -d chrome --web-port 5000
+```
+
+Em um celular Android/iPhone conectado ou emulador:
+
+```bash
 flutter run
 ```
 
@@ -34,8 +42,8 @@ O arquivo sai em `build/app/outputs/flutter-apk/app-release.apk`. Ele é assinad
 testes; para publicar na Play Store, configure uma
 [chave própria](https://docs.flutter.dev/deployment/android#sign-the-app).
 
-O app foi feito para Android e iOS. A versão web não funciona, porque o navegador não deixa o app
-enviar os cabeçalhos que o login usa.
+No navegador, o login funciona em `localhost`. Para publicar o app em um site, adicione o endereço
+dele aos domínios confiáveis do Neon Auth.
 
 ## Banco de dados
 

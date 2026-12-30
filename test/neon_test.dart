@@ -74,6 +74,32 @@ void main() {
       expect(cofre.valor, isNull);
     });
 
+    test('no navegador, deixa o cookie com ele e busca o JWT em /token', () async {
+      final pedidos = <http.Request>[];
+      final sessao = Sessao(
+        noNavegador: true,
+        cofre: CofreFalso(),
+        cliente: MockClient((r) async {
+          pedidos.add(r);
+          return switch (r.url.pathSegments.last) {
+            'token' => _json({'token': jwtFalso(_daquiAPouco)}),
+            _ => _json({
+              'user': {'name': 'Eric', 'email': 'e@e.co'},
+            }),
+          };
+        }),
+      );
+      await sessao.entrar('e@e.co', 'segredo123');
+      expect(sessao.estado, EstadoSessao.dentro);
+      expect(await sessao.token(), jwtFalso(_daquiAPouco));
+      expect(pedidos, hasLength(3));
+      for (final r in pedidos) {
+        final nomes = r.headers.keys.map((k) => k.toLowerCase());
+        expect(nomes, isNot(contains('cookie')));
+        expect(nomes, isNot(contains('origin')));
+      }
+    });
+
     test('sem internet continua logado', () async {
       final sessao = Sessao(
         cofre: CofreFalso(jsonEncode({'cookie': _cookie, 'nome': 'E', 'email': 'e@e.co'})),
