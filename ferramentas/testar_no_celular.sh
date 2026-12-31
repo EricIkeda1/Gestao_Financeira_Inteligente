@@ -91,11 +91,21 @@ sleep 5
 tela=$(na_frente)
 echo "$tela"
 case "$tela" in *Chooser*|*Resolver*) echo "ok: a lista de apps abriu" ;; *) falhar "a lista de apps não abriu" ;; esac
-if adb logcat -d -s flutter | grep -q "EXPORTAR destinos.*email"; then
-  adb shell input keyevent KEYCODE_BACK
-  esperar_aviso email
-  sleep 5
-  tela=$(na_frente)
-  echo "$tela"
-  case "$tela" in *"$app"*) falhar "o e-mail não abriu" ;; *) echo "ok: o e-mail abriu" ;; esac
-fi
+adb shell input keyevent KEYCODE_BACK
+# O Android registra qual tela abriu para cada envio direto.
+echo "apps de e-mail:"
+adb shell cmd package query-activities --brief -a android.intent.action.SENDTO -d mailto: || true
+for destino in $(adb logcat -d -s flutter | sed -n 's/.*EXPORTAR destinos //p' | tr -d '\r'); do
+  case "$destino" in
+    whatsapp) app_certo=com.whatsapp ;;
+    drive) app_certo=com.google.android.apps.docs ;;
+    email) app_certo= ;;
+    *) continue ;;
+  esac
+  esperar_aviso "direto $destino"
+  sleep 2
+  aberta=$(adb logcat -d -s ActivityTaskManager | grep "START u0 {act=android.intent.action.SEND " | tail -1)
+  echo "$aberta"
+  case "$aberta" in *"cmp=$app_certo"*) echo "ok: abriu direto em $destino" ;; *) falhar "não abriu direto em $destino" ;; esac
+done
+esperar_aviso fim

@@ -50,7 +50,21 @@ class Exportacao(private val tela: Activity) {
         PACOTES[destino]?.firstOrNull { tela.packageManager.getLaunchIntentForPackage(it) != null }
 
     private fun destinos() = PACOTES.keys.filter { instalado(it) != null } +
-        listOf("email").filter { EMAIL.resolveActivity(tela.packageManager) != null }
+        listOf("email").filter { TIPOS.any { tipo -> telasDeEmail(tipo).isNotEmpty() } }
+
+    /** Telas que recebem anexo, só dos apps que também abrem um "mailto:". */
+    @Suppress("DEPRECATION")
+    private fun telasDeEmail(tipo: String): List<ComponentName> {
+        val apps = tela.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)
+            .map { it.activityInfo.packageName }
+        return tela.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_SEND).setType(tipo), 0)
+            .map { it.activityInfo }
+            .filter { it.packageName in apps && it.packageName != tela.packageName }
+            .distinctBy { it.packageName }
+            .map { ComponentName(it.packageName, it.name) }
+    }
 
     private fun enviar(arquivo: File, mime: String, destino: String) {
         val endereco = FileProvider.getUriForFile(tela, "${tela.packageName}.atualizacao", arquivo)
@@ -61,14 +75,25 @@ class Exportacao(private val tela: Activity) {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .apply { clipData = ClipData.newRawUri(arquivo.name, endereco) }
 
+        // Nem todo app diz que aceita SQLite; quase todos aceitam "qualquer arquivo".
+        val tipos = listOf(mime) + TIPOS
+        if (destino == "email") {
+            for (tipo in tipos) {
+                val emails = telasDeEmail(tipo).map { pedido(tipo).setComponent(it) }
+                if (emails.isEmpty()) continue
+                if (emails.size == 1) return tela.startActivity(emails.single())
+                // Mais de um app de e-mail: a pessoa escolhe entre eles.
+                return tela.startActivity(
+                    Intent.createChooser(emails.first(), null)
+                        .putExtra(Intent.EXTRA_INITIAL_INTENTS, emails.drop(1).toTypedArray())
+                )
+            }
+        }
         val pacote = instalado(destino)
-        if (pacote != null || destino == "email") {
-            // Nem todo app diz que aceita SQLite; quase todos aceitam "qualquer arquivo".
-            for (tipo in listOf(mime, "application/octet-stream", "*/*")) {
-                val direto = pedido(tipo)
-                if (pacote != null) direto.setPackage(pacote) else direto.selector = EMAIL
+        if (pacote != null) {
+            for (tipo in tipos) {
                 try {
-                    return tela.startActivity(direto)
+                    return tela.startActivity(pedido(tipo).setPackage(pacote))
                 } catch (erro: ActivityNotFoundException) {
                     continue
                 }
@@ -118,7 +143,7 @@ class Exportacao(private val tela: Activity) {
 
     companion object {
         const val PEDIDO = 4180
-        private val EMAIL = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+        private val TIPOS = listOf("application/octet-stream", "*/*")
         private val PACOTES = mapOf(
             "whatsapp" to listOf("com.whatsapp", "com.whatsapp.w4b"),
             "drive" to listOf("com.google.android.apps.docs")

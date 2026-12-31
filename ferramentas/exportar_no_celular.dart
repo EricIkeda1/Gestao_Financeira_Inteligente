@@ -40,9 +40,10 @@ Future<void> main() async {
   }
   await entrega.entregar(arquivo(Formato.sqlite), Destino.outros);
   debugPrint('EXPORTAR outros');
-  if (destinos.contains(Destino.email)) {
-    await Future<void>.delayed(const Duration(seconds: 25));
-    await entrega.entregar(arquivo(Formato.excel), Destino.email);
-    debugPrint('EXPORTAR email');
+  for (final destino in destinos.where((d) => d != Destino.outros && d != Destino.salvar)) {
+    await Future<void>.delayed(const Duration(seconds: 15));
+    await entrega.entregar(arquivo(Formato.sqlite), destino);
+    debugPrint('EXPORTAR direto ${destino.name}');
   }
+  debugPrint('EXPORTAR fim');
 }
