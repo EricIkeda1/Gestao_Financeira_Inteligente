@@ -107,7 +107,7 @@ void main() {
       final mensagens = tester.binding.defaultBinaryMessenger
         ..setMockMethodCallHandler(canal, (_) async => ['whatsapp', 'drive', 'email']);
       addTearDown(() => mensagens.setMockMethodCallHandler(canal, null));
-      await tester.scrollUntilVisible(find.text('Exportar dados'), 200);
+      await tester.scrollUntilVisible(find.text('Exportar dados'), -200);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Exportar dados'));
       await tester.pumpAndSettle();
