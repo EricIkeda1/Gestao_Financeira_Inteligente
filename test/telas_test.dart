@@ -210,9 +210,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(rs('7.495,00')), findsWidgets);
     await tester.tap(find.byTooltip('Mês anterior'));
+    // Um quadro para buscar os dados, um para começar e outro no meio do caminho.
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 120));
-    // No meio do caminho: nem o valor antigo, nem o novo.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    // Nem o valor antigo, nem o novo.
     expect(find.text(rs('7.495,00')), findsNothing);
     expect(find.text(rs('6.100,00')), findsNothing);
     await tester.pumpAndSettle();
