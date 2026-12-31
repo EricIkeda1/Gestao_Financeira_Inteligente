@@ -14,6 +14,23 @@ begin;
 create schema interno;
 grant usage on schema interno to authenticated;
 
+-- Quem está logado. auth.uid() vem de uma biblioteca que, se for carregada pela
+-- primeira vez dentro de uma função com SET, faz a conexão perder a identidade até o
+-- fim da transação. Por isso o token, já validado pela API, é lido direto; e esta
+-- função não pode ter SET.
+create function interno.usuario() returns uuid
+language plpgsql stable security definer
+as $$
+declare
+  v_dados text := current_setting('request.jwt.claims', true);
+begin
+  if v_dados <> '' then
+    return (v_dados::jsonb ->> 'sub')::uuid;
+  end if;
+  return auth.uid();
+end
+$$;
+
 -- Planos e assinaturas ----------------------------------------------------------
 
 create table public.planos (
@@ -102,39 +119,39 @@ create function interno.papel_na_carteira(p_carteira uuid) returns text
 language sql stable security definer set search_path = ''
 as $$
   select case
-    when c.dono_id = auth.uid() then 'admin'
+    when c.dono_id = interno.usuario() then 'admin'
     when interno.plano_ativo(c.dono_id) = 'familia' then m.papel
   end
   from public.carteiras c
-  left join public.carteira_membros m on m.carteira_id = c.id and m.user_id = auth.uid()
+  left join public.carteira_membros m on m.carteira_id = c.id and m.user_id = interno.usuario()
   where c.id = p_carteira
 $$;
 
 create function interno.carteiras_visiveis() returns setof uuid
 language sql stable security definer set search_path = ''
 as $$
-  select id from public.carteiras where dono_id = auth.uid()
+  select id from public.carteiras where dono_id = interno.usuario()
   union all
   select m.carteira_id from public.carteira_membros m
   join public.carteiras c on c.id = m.carteira_id
-  where m.user_id = auth.uid() and interno.plano_ativo(c.dono_id) = 'familia'
+  where m.user_id = interno.usuario() and interno.plano_ativo(c.dono_id) = 'familia'
 $$;
 
 create function interno.carteiras_editaveis() returns setof uuid
 language sql stable security definer set search_path = ''
 as $$
-  select id from public.carteiras where dono_id = auth.uid()
+  select id from public.carteiras where dono_id = interno.usuario()
   union all
   select m.carteira_id from public.carteira_membros m
   join public.carteiras c on c.id = m.carteira_id
-  where m.user_id = auth.uid() and m.papel in ('admin', 'editor')
+  where m.user_id = interno.usuario() and m.papel in ('admin', 'editor')
     and interno.plano_ativo(c.dono_id) = 'familia'
 $$;
 
 create function interno.carteira_padrao() returns uuid
 language sql stable security definer set search_path = ''
 as $$
-  select id from public.carteiras where dono_id = auth.uid() and principal
+  select id from public.carteiras where dono_id = interno.usuario() and principal
 $$;
 
 create function interno.pessoas_na_carteira(p_carteira uuid) returns integer
@@ -185,7 +202,7 @@ alter table public.movimentos
   alter column user_id type uuid using user_id::uuid,
   alter column carteira_id set not null, alter column carteira_id set default interno.carteira_padrao();
 alter table public.movimentos rename column user_id to autor_id;
-alter table public.movimentos alter column autor_id set default auth.uid();
+alter table public.movimentos alter column autor_id set default interno.usuario();
 
 alter table public.contas add unique (id, carteira_id);
 alter table public.categorias add unique (id, carteira_id, tipo);
@@ -215,9 +232,9 @@ alter table public.convites         enable row level security;
 
 create policy planos_para_todos on public.planos for select to authenticated using (true);
 create policy assinatura_propria on public.assinaturas for select to authenticated
-  using (user_id = (select auth.uid()));
+  using (user_id = (select interno.usuario()));
 create policy cobrancas_proprias on public.cobrancas for select to authenticated
-  using (user_id = (select auth.uid()));
+  using (user_id = (select interno.usuario()));
 create policy carteiras_ver on public.carteiras for select to authenticated
   using (id = any (array(select interno.carteiras_visiveis())));
 create policy carteiras_renomear on public.carteiras for update to authenticated
@@ -348,10 +365,10 @@ as $$
 declare
   v_carteira uuid;
 begin
-  if auth.uid() is null then
+  if interno.usuario() is null then
     raise exception 'sem usuario' using errcode = '42501';
   end if;
-  insert into public.carteiras (dono_id, nome, principal) values (auth.uid(), 'Pessoal', true)
+  insert into public.carteiras (dono_id, nome, principal) values (interno.usuario(), 'Pessoal', true)
   on conflict do nothing
   returning id into v_carteira;
   if v_carteira is not null then
@@ -364,7 +381,7 @@ create function interno.minhas_carteiras()
 returns table (id uuid, nome text, icone text, principal boolean, dono boolean, papel text, pessoas integer)
 language sql stable security definer set search_path = ''
 as $$
-  select c.id, c.nome, c.icone, c.principal and c.dono_id = auth.uid(), c.dono_id = auth.uid(),
+  select c.id, c.nome, c.icone, c.principal and c.dono_id = interno.usuario(), c.dono_id = interno.usuario(),
          interno.papel_na_carteira(c.id), interno.pessoas_na_carteira(c.id)
   from public.carteiras c
   where c.id in (select interno.carteiras_visiveis())
@@ -410,17 +427,17 @@ declare
   v_limite integer;
   v_id uuid;
 begin
-  if auth.uid() is null then
+  if interno.usuario() is null then
     raise exception 'sem usuario' using errcode = '42501';
   end if;
   -- Uma criação por vez, para duas ao mesmo tempo não passarem do limite.
-  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended(interno.usuario()::text, 0));
   select coalesce(max(max_carteiras), 1) into v_limite
-  from public.planos where id = interno.plano_ativo(auth.uid());
-  if (select count(*) from public.carteiras where dono_id = auth.uid()) >= v_limite then
+  from public.planos where id = interno.plano_ativo(interno.usuario());
+  if (select count(*) from public.carteiras where dono_id = interno.usuario()) >= v_limite then
     raise exception 'limite de carteiras' using errcode = 'GF001';
   end if;
-  insert into public.carteiras (dono_id, nome, icone) values (auth.uid(), btrim(p_nome), p_icone)
+  insert into public.carteiras (dono_id, nome, icone) values (interno.usuario(), btrim(p_nome), p_icone)
   returning id into v_id;
   perform interno.preencher_carteira(v_id);
   return v_id;
@@ -432,7 +449,7 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 begin
   if not exists (select 1 from public.carteiras
-                 where id = p_carteira and dono_id = auth.uid() and not principal) then
+                 where id = p_carteira and dono_id = interno.usuario() and not principal) then
     raise exception 'sem permissao' using errcode = 'GF005';
   end if;
   delete from public.transferencias where carteira_id = p_carteira;
@@ -450,11 +467,11 @@ begin
     raise exception 'sem permissao' using errcode = 'GF005';
   end if;
   return query
-    select u.id, u.name, 'admin'::text, true, u.id = auth.uid()
+    select u.id, u.name, 'admin'::text, true, u.id = interno.usuario()
     from public.carteiras c join neon_auth."user" u on u.id = c.dono_id
     where c.id = p_carteira
     union all
-    (select u.id, u.name, m.papel, false, u.id = auth.uid()
+    (select u.id, u.name, m.papel, false, u.id = interno.usuario()
      from public.carteira_membros m join neon_auth."user" u on u.id = m.user_id
      where m.carteira_id = p_carteira order by m.entrou_em);
 end
@@ -484,7 +501,7 @@ begin
   end if;
   delete from public.convites where carteira_id = p_carteira and (expira_em < now() or usado_em is not null);
   insert into public.convites (carteira_id, papel, codigo_hash, criado_por)
-  values (p_carteira, p_papel, sha256(convert_to(v_codigo, 'UTF8')), auth.uid());
+  values (p_carteira, p_papel, sha256(convert_to(v_codigo, 'UTF8')), interno.usuario());
   return substr(v_codigo, 1, 4) || '-' || substr(v_codigo, 5, 4) || '-' || substr(v_codigo, 9, 4);
 end
 $$;
@@ -497,7 +514,7 @@ declare
   v_dono uuid;
   v_plano text;
 begin
-  if auth.uid() is null then
+  if interno.usuario() is null then
     raise exception 'sem usuario' using errcode = '42501';
   end if;
   select * into v_convite from public.convites
@@ -510,9 +527,9 @@ begin
   end if;
   -- Trava a carteira: duas pessoas aceitando juntas não passam do limite.
   select dono_id into v_dono from public.carteiras where id = v_convite.carteira_id for update;
-  if v_dono = auth.uid() or exists (
+  if v_dono = interno.usuario() or exists (
       select 1 from public.carteira_membros
-      where carteira_id = v_convite.carteira_id and user_id = auth.uid()) then
+      where carteira_id = v_convite.carteira_id and user_id = interno.usuario()) then
     raise exception 'ja participa' using errcode = 'GF006';
   end if;
   v_plano := interno.plano_ativo(v_dono);
@@ -524,7 +541,7 @@ begin
     raise exception 'carteira cheia' using errcode = 'GF003';
   end if;
   insert into public.carteira_membros (carteira_id, user_id, papel)
-  values (v_convite.carteira_id, auth.uid(), v_convite.papel);
+  values (v_convite.carteira_id, interno.usuario(), v_convite.papel);
   update public.convites set usado_em = now() where id = v_convite.id;
   return v_convite.carteira_id;
 end
@@ -547,7 +564,7 @@ create function public.remover_pessoa(p_carteira uuid, p_usuario uuid) returns v
 language plpgsql volatile security definer set search_path = ''
 as $$
 begin
-  if p_usuario is distinct from auth.uid()
+  if p_usuario is distinct from interno.usuario()
      and interno.papel_na_carteira(p_carteira) is distinct from 'admin' then
     raise exception 'sem permissao' using errcode = 'GF005';
   end if;
@@ -560,14 +577,14 @@ create function public.cancelar_assinatura() returns void
 language sql volatile security definer set search_path = ''
 as $$
   update public.assinaturas set situacao = 'cancelada'
-  where user_id = auth.uid() and origem = 'teste'
+  where user_id = interno.usuario() and origem = 'teste'
 $$;
 
 create or replace function public.excluir_minha_conta() returns void
 language plpgsql volatile security definer set search_path = ''
 as $$
 declare
-  v_usuario uuid := auth.uid();
+  v_usuario uuid := interno.usuario();
 begin
   if v_usuario is null then
     raise exception 'sem usuario' using errcode = '42501';
@@ -588,7 +605,7 @@ $$;
 
 revoke execute on all functions in schema interno from public;
 revoke execute on all functions in schema public from public;
-grant execute on function interno.papel_na_carteira(uuid), interno.carteiras_visiveis(),
+grant execute on function interno.usuario(), interno.papel_na_carteira(uuid), interno.carteiras_visiveis(),
   interno.carteiras_editaveis(), interno.carteira_padrao(), interno.minhas_carteiras()
   to authenticated;
 grant execute on function public.resumo_mensal(date, int, uuid),
