@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../dados/pro.dart';
 import '../escopo.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
