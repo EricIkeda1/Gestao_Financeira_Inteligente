@@ -17,6 +17,8 @@ App em Flutter para controlar receitas e despesas, com banco de dados Neon (Post
 - **Carteiras**: separe os gastos e convide pessoas por código, como administrador, editor ou
   leitura. O banco confere os limites do plano e as permissões.
 - **PRO**: telas de planos, pagamento e assinatura. A cobrança pelo Google Play ainda não foi ligada.
+- **Importar planilha**: lê Excel (.xlsx), CSV, tabela colada e extrato em OFX. O app descobre as
+  colunas, evita lançamentos repetidos e guarda um histórico que dá para desfazer.
 - **Login** por e-mail e senha. Cada pessoa vê só as carteiras dela e as que foram compartilhadas.
 
 ## Como rodar
@@ -89,6 +91,7 @@ Para usar outro projeto do Neon:
 | Pasta | Conteúdo |
 | --- | --- |
 | `lib/dados` | Login, acesso ao Neon e modelos |
+| `lib/importacao` | Leitura de planilhas e detecção das colunas |
 | `lib/telas` | As telas do app |
 | `lib/widgets` | Peças usadas em várias telas, como gráficos e campos |
 | `banco` | Estrutura do banco |
