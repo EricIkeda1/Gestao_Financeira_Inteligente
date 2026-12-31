@@ -36,18 +36,26 @@ class _TelaMovimentosState extends State<TelaMovimentos> {
   Object? _erro;
   int _pedido = 0;
 
+  /// Escondida atrás de outra aba ou tela, só recarrega quando voltar a aparecer.
+  bool _visivel = false;
+  bool _desatualizado = true;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_repositorio == null) {
-      _repositorio = context.repositorio..addListener(_recarregar);
-      _recarregar();
-    }
+    _repositorio ??= context.repositorio..addListener(_aoMudarDados);
+    _visivel = TickerMode.valuesOf(context).enabled;
+    if (_visivel && _desatualizado) _recarregar();
+  }
+
+  void _aoMudarDados() {
+    _desatualizado = true;
+    if (_visivel) _recarregar();
   }
 
   @override
   void dispose() {
-    _repositorio?.removeListener(_recarregar);
+    _repositorio?.removeListener(_aoMudarDados);
     _espera?.cancel();
     _campoBusca.dispose();
     super.dispose();
@@ -61,8 +69,10 @@ class _TelaMovimentosState extends State<TelaMovimentos> {
   );
 
   /// Relê do início, mantendo a quantidade já aberta na tela.
-  void _recarregar() =>
-      unawaited(_buscar(limite: _itens.length > _pagina ? _itens.length : _pagina, doInicio: true));
+  void _recarregar() {
+    _desatualizado = false;
+    unawaited(_buscar(limite: _itens.length > _pagina ? _itens.length : _pagina, doInicio: true));
+  }
 
   Future<void> _buscar({required int limite, required bool doInicio}) async {
     final pedido = ++_pedido;

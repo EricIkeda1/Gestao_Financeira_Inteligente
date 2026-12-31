@@ -67,28 +67,37 @@ class _CarregadorState<T> extends State<Carregador<T>> {
   late T _dados;
   Object? _erro;
 
+  /// Uma tela escondida não busca nada; anota e recarrega quando aparecer.
+  bool _visivel = false;
+  bool _desatualizado = true;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_repositorio == null) {
-      _repositorio = context.repositorio..addListener(_carregar);
-      _carregar();
-    }
+    _repositorio ??= context.repositorio..addListener(_aoMudar);
+    _visivel = TickerMode.valuesOf(context).enabled;
+    if (_visivel && _desatualizado) _carregar();
   }
 
   @override
   void didUpdateWidget(Carregador<T> antigo) {
     super.didUpdateWidget(antigo);
-    if (antigo.chave != widget.chave) _carregar();
+    if (antigo.chave != widget.chave) _aoMudar();
   }
 
   @override
   void dispose() {
-    _repositorio?.removeListener(_carregar);
+    _repositorio?.removeListener(_aoMudar);
     super.dispose();
   }
 
+  void _aoMudar() {
+    _desatualizado = true;
+    if (_visivel) _carregar();
+  }
+
   Future<void> _carregar() async {
+    _desatualizado = false;
     final pedido = ++_pedido;
     try {
       final dados = await widget.buscar();

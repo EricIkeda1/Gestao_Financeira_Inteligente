@@ -93,11 +93,18 @@ class RepositorioNeon extends Repositorio {
   }
 
   Future<void> _preparar() async {
-    await _chamar('POST', '/rpc/preparar_usuario', corpo: const {});
-    final contas = await _lista('/contas', {'select': 'id', 'principal': 'is.true'});
+    // Só o primeiro acesso precisa criar a conta e as categorias iniciais.
+    var contas = await _contasPrincipais();
+    if (contas.isEmpty) {
+      await _chamar('POST', '/rpc/preparar_usuario', corpo: const {});
+      contas = await _contasPrincipais();
+    }
     _contaPrincipal = contas.single['id'] as String;
     await _lerCategorias();
   }
+
+  Future<List<Map<String, dynamic>>> _contasPrincipais() =>
+      _lista('/contas', {'select': 'id', 'principal': 'is.true'});
 
   Future<void> _lerCategorias() async {
     final linhas = await _lista('/categorias', {

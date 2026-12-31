@@ -59,7 +59,7 @@ app nem neste repositório.
 Para usar outro projeto do Neon:
 
 1. Ative o Neon Auth e a Data API no projeto.
-2. Rode `banco/001_estrutura.sql` no SQL Editor.
+2. Rode `banco/001_estrutura.sql` e depois `banco/002_otimizacao.sql` no SQL Editor.
 3. Na página da Data API, clique em **Refresh schema cache**.
 4. Copie `neon.example.json` para `neon.json`, preencha os endereços e rode
    `flutter run --dart-define-from-file=neon.json`.

@@ -169,6 +169,26 @@ void main() {
     expect(find.text('Sign in to your account'), findsOneWidget);
   });
 
+  testWidgets('faz só as consultas necessárias', (tester) async {
+    final repo = await abrirApp(tester);
+    expect(repo.buscas, 2, reason: 'Início no mês atual');
+
+    await tester.tap(find.text('Ver todos'));
+    await tester.pumpAndSettle();
+    expect(repo.buscas, 3, reason: 'abrir Movimentos não recarrega o Início');
+
+    repo.atualizar();
+    await tester.pumpAndSettle();
+    expect(repo.buscas, 4, reason: 'só a aba visível recarrega');
+
+    await tester.tap(find.text('Início'));
+    await tester.pumpAndSettle();
+    expect(repo.buscas, 6, reason: 'o Início se atualiza ao voltar');
+    await tester.tap(find.text('Ver todos'));
+    await tester.pumpAndSettle();
+    expect(repo.buscas, 6, reason: 'sem mudança, não busca de novo');
+  });
+
   testWidgets('troca de aba e abertura de tela são animadas', (tester) async {
     await abrirApp(tester);
     double opacidade(Type tela) => tester

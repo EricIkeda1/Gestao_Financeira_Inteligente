@@ -84,6 +84,9 @@ class RepositorioFalso extends Repositorio {
   final itens = <Movimento>[];
   Object? falharCom;
 
+  /// Quantas consultas as telas já fizeram.
+  int buscas = 0;
+
   @override
   final categorias = [
     const Categoria(id: 'formatacao', nome: 'Formatação', tipo: Tipo.receita, icone: 'notebook'),
@@ -111,6 +114,7 @@ class RepositorioFalso extends Repositorio {
       m.quando.year == mes.year && m.quando.month == mes.month;
 
   void _verificar() {
+    buscas++;
     if (falharCom case final erro?) throw erro;
   }
 

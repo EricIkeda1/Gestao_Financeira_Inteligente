@@ -155,12 +155,22 @@ void main() {
       return (repo, pedidos);
     }
 
+    test('quem já tem conta não refaz o preparo', () async {
+      final (repo, pedidos) = await criar((_) => null);
+      await repo.contas();
+      expect(pedidos.where((r) => r.url.path.endsWith('preparar_usuario')), isEmpty);
+      // Conta principal, categorias e a consulta pedida.
+      expect(pedidos, hasLength(3));
+    });
+
     test('prepara o usuário uma vez e grava na conta principal', () async {
-      final (repo, pedidos) = await criar(
-        (r) => r.method == 'POST' && r.url.path.endsWith('/movimentos')
-            ? http.Response('', 201)
-            : null,
-      );
+      var preparado = false;
+      final (repo, pedidos) = await criar((r) {
+        if (r.url.path.endsWith('/preparar_usuario')) preparado = true;
+        if (r.url.path.endsWith('/contas') && !preparado) return _json(<Object>[]);
+        if (r.method == 'POST' && r.url.path.endsWith('/movimentos')) return http.Response('', 201);
+        return null;
+      });
       await Future.wait([
         repo.movimentos(const FiltroMovimentos()),
         repo.evolucao(DateTime(2025, 11), 5),

@@ -32,16 +32,20 @@ class TelaInicio extends StatelessWidget {
   Future<_Dados> _buscar(BuildContext context) async {
     final repo = context.repositorio;
     final atual = inicioDoMes(context.agora);
-    final (resumo, ultimos, mesAtual, recente) = await (
+    final (resumo, ultimos) = await (
       repo.evolucao(mes, 1),
       repo.movimentos(FiltroMovimentos(mes: mes), limite: 5),
-      repo.evolucao(atual, 1),
-      repo.movimentos(const FiltroMovimentos(), limite: 1),
     ).wait.onError<ParallelWaitError>((erro, _) => throw _primeiroErro(erro));
+
+    // No mês atual, que é o mais visto, os avisos usam o que já foi buscado.
+    final noMesAtual = mes == atual;
+    final recente = noMesAtual && ultimos.isNotEmpty
+        ? ultimos
+        : await repo.movimentos(const FiltroMovimentos(), limite: 1);
     return (
       resumo: resumo.single,
       ultimos: ultimos,
-      mesAtual: mesAtual.single,
+      mesAtual: noMesAtual ? resumo.single : (await repo.evolucao(atual, 1)).single,
       ultimoLancamento: recente.firstOrNull?.quando,
     );
   }
@@ -268,8 +272,8 @@ class TelaInicio extends StatelessWidget {
 }
 
 Object _primeiroErro(ParallelWaitError<dynamic, dynamic> erro) {
-  final (a, b, c, d) = erro.errors as (AsyncError?, AsyncError?, AsyncError?, AsyncError?);
-  return (a ?? b ?? c ?? d)!.error;
+  final (a, b) = erro.errors as (AsyncError?, AsyncError?);
+  return (a ?? b)!.error;
 }
 
 class Logotipo extends StatelessWidget {
