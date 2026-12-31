@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestao_financeira_inteligente/dados/atualizacao.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/dados/pro.dart';
@@ -435,17 +436,27 @@ void main() {
     await abrirApp(tester, atualizacao: atualizacaoDeTeste());
     await tester.tap(find.byTooltip('Avisos'));
     await tester.pumpAndSettle();
+    // O instalador do Android não existe aqui: basta ver que foi chamado.
+    var pediuPasta = false;
+    final mensageiro = tester.binding.defaultBinaryMessenger;
+    mensageiro.setMockMethodCallHandler(Atualizacao.canal, (chamada) async {
+      pediuPasta = pediuPasta || chamada.method == 'pasta';
+      throw PlatformException(code: 'teste');
+    });
+    addTearDown(() => mensageiro.setMockMethodCallHandler(Atualizacao.canal, null));
     await tester.tap(find.text('Nova versão do app: 1.0.20'));
     await tester.pumpAndSettle();
+    expect(pediuPasta, isTrue, reason: 'o toque no aviso já começa a atualizar');
     expect(find.text('Nova versão disponível'), findsOneWidget);
     expect(find.text('Nova tela Início'), findsOneWidget);
-    expect(find.text('Atualizar agora'), findsOneWidget);
+    expect(find.text('Instalar'), findsOneWidget);
+    expect(find.text('Baixar o arquivo'), findsOneWidget, reason: 'saída para quando falha');
     await tester.voltar();
 
     await tester.tap(find.text('Mais'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Nova versão disponível'), 200);
-    expect(find.text('Toque para atualizar para a 1.0.20.'), findsOneWidget);
+    expect(find.text('Toque para ver o que mudou na 1.0.20.'), findsOneWidget);
   });
 
   testWidgets('sem versão nova, o sino não avisa', (tester) async {

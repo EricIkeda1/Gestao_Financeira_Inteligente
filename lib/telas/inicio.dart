@@ -234,11 +234,11 @@ class TelaInicio extends StatelessWidget {
                       'New app version: ${atualizacao.publicada!.nome}',
                     ),
                   ),
-                  subtitle: Text(context.t('Toque para atualizar.', 'Tap to update.')),
+                  subtitle: Text(context.t('Toque para baixar e instalar.', 'Tap to download and install.')),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context)
                     ..pop()
-                    ..push(MaterialPageRoute<void>(builder: (_) => const TelaAtualizacao())),
+                    ..push(MaterialPageRoute<void>(builder: (_) => const TelaAtualizacao(instalarJa: true))),
                 )
               else if (avisos.isEmpty)
                 Recado(

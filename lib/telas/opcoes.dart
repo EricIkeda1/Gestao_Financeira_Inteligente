@@ -182,7 +182,7 @@ class TelaOpcoes extends StatelessWidget {
           ? context.t('Nova versão disponível', 'New version available')
           : context.t('Atualização do app', 'App update'),
       detalhe: a.temNova
-          ? context.t('Toque para atualizar para a ${a.publicada!.nome}.', 'Tap to update to ${a.publicada!.nome}.')
+          ? context.t('Toque para ver o que mudou na ${a.publicada!.nome}.', 'Tap to see what changed in ${a.publicada!.nome}.')
           : nomeDaVersao(context, a.instalada),
       selo: a.temNova ? Selo(context.t('NOVA', 'NEW')) : null,
       aoTocar: () => _abrir(context, const TelaAtualizacao()),

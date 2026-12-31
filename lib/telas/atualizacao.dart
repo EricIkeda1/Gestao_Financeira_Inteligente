@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../config.dart';
 import '../dados/atualizacao.dart';
 import '../escopo.dart';
 import '../tema.dart';
@@ -15,7 +14,10 @@ String nomeDaVersao(BuildContext context, int numero) => numero == 0
     : context.t('Versão 1.0.$numero', 'Version 1.0.$numero');
 
 class TelaAtualizacao extends StatefulWidget {
-  const TelaAtualizacao({super.key});
+  const TelaAtualizacao({super.key, this.instalarJa = false});
+
+  /// Quem veio pelo aviso já pediu para atualizar: o download começa sozinho.
+  final bool instalarJa;
 
   @override
   State<TelaAtualizacao> createState() => _TelaAtualizacaoState();
@@ -28,7 +30,12 @@ class _TelaAtualizacaoState extends State<TelaAtualizacao> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _verificar();
+      if (!mounted) return;
+      if (widget.instalarJa && context.atualizacao.temNova) {
+        _atualizar();
+      } else {
+        _verificar();
+      }
     });
   }
 
@@ -93,8 +100,10 @@ class _TelaAtualizacaoState extends State<TelaAtualizacao> {
           )
         : a.deTeste
         ? context.t(
-            'Para receber as próximas pelo app, desinstale esta e instale a versão publicada.',
-            'To get the next ones in the app, uninstall this one and install the published version.',
+            'Para receber as próximas pelo app: baixe a versão publicada, desinstale esta e '
+                'abra o arquivo baixado.',
+            'To get the next ones in the app: download the published version, uninstall this one '
+                'and open the downloaded file.',
           )
         : nomeDaVersao(context, a.instalada);
 
@@ -136,12 +145,13 @@ class _TelaAtualizacaoState extends State<TelaAtualizacao> {
             ),
           ),
       ],
-      if (_falhouAoAtualizar || a.suportada && a.deTeste && versao != null) ...[
+      if (versao != null && (_falhouAoAtualizar || a.suportada && a.deTeste)) ...[
         const SizedBox(height: 16),
         OutlinedButton.icon(
-          onPressed: () => abrirLink(context, Uri.parse('$paginaDeVersoes/latest')),
-          icon: const Icon(Icons.open_in_new_rounded),
-          label: Text(context.t('Baixar pelo navegador', 'Download in the browser')),
+          // Direto no arquivo: o navegador só baixa, sem abrir página nenhuma.
+          onPressed: () => abrirLink(context, versao.endereco),
+          icon: const Icon(Icons.download_rounded),
+          label: Text(context.t('Baixar o arquivo', 'Download the file')),
         ),
       ],
     ];
@@ -159,7 +169,7 @@ class _TelaAtualizacaoState extends State<TelaAtualizacao> {
     final c = context.cores;
     final progresso = a.progresso;
     return BarraDeAcao(
-      texto: context.t('Atualizar agora', 'Update now'),
+      texto: context.t('Instalar', 'Install'),
       icone: Icons.download_rounded,
       ocupado: progresso != null,
       aoTocar: _atualizar,

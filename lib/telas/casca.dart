@@ -151,50 +151,54 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     // Um lançamento novo ou, sem tipo, a importação de um arquivo.
     final escolha = await showModalBottomSheet<({Tipo? tipo})>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TituloDaFolha(context.t('O que você quer lançar?', 'What do you want to add?')),
-            for (final tipo in Tipo.values)
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TituloDaFolha(context.t('O que você quer lançar?', 'What do you want to add?')),
+              for (final tipo in Tipo.values)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                  leading: CircleAvatar(
+                    backgroundColor: tipo == Tipo.receita ? c.verde : c.rosa,
+                    foregroundColor: Cores.sobreVivo,
+                    child: Icon(tipo == Tipo.receita ? Icons.add : Icons.remove),
+                  ),
+                  title: Text(
+                    tipo == Tipo.receita
+                        ? context.t('Receita', 'Income')
+                        : context.t('Despesa', 'Expense'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  onTap: () => Navigator.pop(context, (tipo: tipo)),
+                ),
+              const Divider(indent: 24, endIndent: 24),
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
                 leading: CircleAvatar(
-                  backgroundColor: tipo == Tipo.receita ? c.verde : c.rosa,
-                  foregroundColor: Cores.sobreVivo,
-                  child: Icon(tipo == Tipo.receita ? Icons.add : Icons.remove),
+                  backgroundColor: c.destaqueSuave,
+                  foregroundColor: c.textoDestaque,
+                  child: const Icon(Icons.upload_file_rounded),
                 ),
                 title: Text(
-                  tipo == Tipo.receita
-                      ? context.t('Receita', 'Income')
-                      : context.t('Despesa', 'Expense'),
+                  context.t('Importar dados', 'Import data'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                onTap: () => Navigator.pop(context, (tipo: tipo)),
-              ),
-            const Divider(indent: 24, endIndent: 24),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-              leading: CircleAvatar(
-                backgroundColor: c.destaqueSuave,
-                foregroundColor: c.textoDestaque,
-                child: const Icon(Icons.upload_file_rounded),
-              ),
-              title: Text(
-                context.t('Importar dados', 'Import data'),
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                context.t(
-                  'Excel, CSV, SQLite ou extrato do banco',
-                  'Excel, CSV, SQLite or bank statement',
+                subtitle: Text(
+                  context.t(
+                    'Excel, CSV, SQLite ou extrato do banco',
+                    'Excel, CSV, SQLite or bank statement',
+                  ),
                 ),
+                onTap: () => Navigator.pop(context, (tipo: null)),
               ),
-              onTap: () => Navigator.pop(context, (tipo: null)),
-            ),
-            const SizedBox(height: 12),
-          ],
+              const SizedBox(height: 12),
+            ],
+          ),
         ),
       ),
     );
