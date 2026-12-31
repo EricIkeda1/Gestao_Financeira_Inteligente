@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gestao_financeira_inteligente/main.dart';
 import 'package:gestao_financeira_inteligente/telas/formulario.dart';
 
+import 'package:material_ui/material_ui.dart';
+
 import 'apoio.dart';
 
 /// Fotografa as telas nos dois modos, com os mesmos dados do desenho original.
@@ -21,7 +23,9 @@ void main() {
       await abrirApp(tester, preferencias: {'tema': modo});
       await foto('1_inicio');
 
-      await tester.tap(find.text('Despesa'));
+      await tester.tap(find.byTooltip('Adicionar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Despesa'));
       await tester.pumpAndSettle();
       await foto('2_despesa');
       await tester.tap(find.byTooltip('Voltar').last);
