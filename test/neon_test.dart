@@ -367,7 +367,7 @@ void main() {
       expect([for (final e in envios) e['p_arquivo']], ['a.xlsx (1)', 'a.xlsx (2)']);
       expect([for (final e in envios) (e['p_itens'] as List).length], [5000, 1]);
       expect(envios.first['p_id'], isNot(envios.last['p_id']));
-      expect(envios.first['p_id'], matches(RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\$')));
+      expect(envios.first['p_id'], matches(RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')));
       expect((envios.first['p_itens'] as List).first, {
         'tipo': 'despesa',
         'valor': '10.50',

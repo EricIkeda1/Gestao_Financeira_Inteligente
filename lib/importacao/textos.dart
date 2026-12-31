@@ -135,7 +135,7 @@ final _porExtenso = RegExp(r'^(\d{1,2}) (?:de )?([a-z]{3,9})(?: (?:de )?(\d{4}|\
 final _inglesa = RegExp(r'^([a-z]{3,9}) (\d{1,2}) (\d{4})(?: (\d{1,2}) (\d{2})(?: \d{2})?)?$');
 
 /// Entende "23/11/2025", "23/11", "2025-11-23T10:00", "23 nov 2025",
-/// "5 de março de 2025", "Nov 23, 2025" e datas do Excel.
+/// "5 de março de 2025", "Nov 23, 2025", datas do Excel e só o mês ("Março").
 DateTime? dataDoTexto(Object? valor, {required bool mesPrimeiro, required int ano}) {
   if (valor is DateTime) return valor;
   if (valor is num) return valor > 20000 && valor < 80000 ? dataDoExcel(valor) : null;
@@ -171,7 +171,7 @@ DateTime? dataDoTexto(Object? valor, {required bool mesPrimeiro, required int an
     if (mes == null) return null;
     return _data(numero(m[3]), mes, numero(m[2]), numero(m[4]), numero(m[5]));
   }
-  return null;
+  return mesSozinho(texto, ano);
 }
 
 /// 11/23/2025 só faz sentido no padrão americano. Na dúvida, vale o brasileiro.

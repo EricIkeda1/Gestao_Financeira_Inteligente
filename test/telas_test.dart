@@ -615,9 +615,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mais'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Transferências'));
-    await tester.pumpAndSettle();
-    await tester.voltar();
+    for (final opcao in ['Importar planilha', 'Transferências']) {
+      await tester.scrollUntilVisible(find.text(opcao), 200);
+      await tester.ensureVisible(find.text(opcao));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(opcao));
+      await tester.pumpAndSettle();
+      await tester.voltar();
+    }
 
     await tester.scrollUntilVisible(find.text('Planos e assinatura'), 200);
     await tester.ensureVisible(find.text('Planos e assinatura'));

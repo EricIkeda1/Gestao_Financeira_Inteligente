@@ -203,6 +203,49 @@ void main() {
     );
   });
 
+  test('parcela, status e código não confundem o valor', () {
+    final l = _texto(
+      'Código;Data;Estabelecimento;Parcela;Status;Valor\n'
+      '1001;05/01/2025;Loja A;1/12;Pago;100,00\n'
+      '1002;06/01/2025;Loja B;2/3;Pago;59,90\n',
+    );
+    expect(_resumo(l), ['2025-01-05 -100.00 Loja A', '2025-01-06 -59.90 Loja B']);
+    expect(l.semSinal, isTrue);
+  });
+
+  test('resumo com um mês por linha', () {
+    expect(
+      _resumo(_texto('Mês;Receitas;Despesas\nJaneiro;5.000,00;3.200,50\nfev/24;5.100,00;0\n')),
+      ['2024-02-01 +5100.00', '2025-01-01 -3200.50', '2025-01-01 +5000.00'],
+    );
+  });
+
+  test('uma aba por mês, sem coluna de data', () {
+    final l = detectar(
+      const [
+        Tabela('Janeiro', [
+          ['Conta', 'Valor'],
+          ['Luz', 120.5],
+          ['Água', 60],
+        ]),
+        Tabela('Fevereiro 2024', [
+          ['Conta', 'Valor'],
+          ['Luz', 99],
+          ['Internet', 100],
+        ]),
+      ],
+      arquivo: 'contas 2025.xlsx',
+      hoje: DateTime(2025, 11, 23),
+    );
+    expect(_resumo(l).toSet(), {
+      '2024-02-01 -99.00 Luz',
+      '2024-02-01 -100.00 Internet',
+      '2025-01-01 -120.50 Luz',
+      '2025-01-01 -60.00 Água',
+    });
+    expect(l.semData, isFalse);
+  });
+
   test('a pessoa pode dizer qual coluna é cada coisa', () {
     final bytes = utf8.encode('aa;bb;cc\nx1;y;5,00\nx2;z;7,00\n');
     expect(_ler(bytes, colunas: {Campo.descricao: 1, Campo.valor: 2}).lancamentos, hasLength(2));

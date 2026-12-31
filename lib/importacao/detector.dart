@@ -164,7 +164,7 @@ const _nomes = <Campo, List<String>>{
     'data', 'date', 'dia', 'dt', 'quando', 'data hora', 'data e hora', 'data lancamento',
     'data do lancamento', 'data da compra', 'data compra', 'data da transacao', 'data transacao',
     'data movimento', 'data mov', 'data pagamento', 'data do pagamento', 'transaction date',
-    'posted date', 'started date', 'vencimento', 'data vencimento', 'competencia', //
+    'posted date', 'started date', 'vencimento', 'data vencimento', 'competencia', 'mes', 'month', //
   ],
   Campo.hora: ['hora', 'horario', 'time'],
   Campo.descricao: [
