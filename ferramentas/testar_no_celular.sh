@@ -65,9 +65,9 @@ sleep 3
 tocar "desativar avisos"
 sleep 3
 adb shell cmd statusbar collapse
-if adb shell dumpsys notification --noredact | grep "Nova versão do app:" | grep -q "android.title="; then
-  falhar "a notificação continuou na tela"
-fi
+adb shell cmd notification list
+adb shell dumpsys activity broadcasts history | grep -m3 DesligarAviso || true
+if adb shell cmd notification list | grep -q "|$app|"; then falhar "a notificação continuou na tela"; fi
 if adb shell cmd jobscheduler run -f "$app" 1; then falhar "a conferência continuou agendada"; fi
 echo "ok: o botão desativou os avisos"
 
