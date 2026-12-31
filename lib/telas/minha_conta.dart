@@ -87,7 +87,6 @@ class TelaMinhaConta extends StatelessWidget {
 }
 
 /// "Eric Ikeda" → "EI"
-@visibleForTesting
 String iniciais(String nome) {
   final partes = nome.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
   if (partes.isEmpty) return '?';

@@ -240,9 +240,38 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Planos e assinatura'));
     await tester.pumpAndSettle();
-    expect(find.text('Seu plano'), findsOneWidget);
-    expect(find.text('Em breve'), findsOneWidget);
-    expect(find.byType(FilledButton), findsNothing);
+    expect(find.text('Seu plano hoje: Gratuito'), findsOneWidget);
+    expect(find.text('Em breve: recursos planejados'), findsOneWidget);
+
+    await tester.tap(find.text('Escolher plano PRO'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(rs('9,90')), findsOneWidget);
+    expect(find.textContaining(rs('14,90')), findsOneWidget);
+    await tester.tap(find.text('Anual'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(rs('7,92')), findsOneWidget);
+    expect(find.text('${rs('95,04')} por ano'), findsOneWidget);
+    expect(find.text('${rs('143,04')} por ano'), findsOneWidget);
+    await tester.tap(find.text('PRO Individual'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Assinar agora'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('O PRO Individual ainda não está à venda'), findsOneWidget);
+    await tester.tap(find.text('Entendi'));
+    await tester.pumpAndSettle();
+    await tester.voltar();
+
+    await tester.ensureVisible(find.text('Carteira compartilhada'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Carteira compartilhada'));
+    await tester.pumpAndSettle();
+    expect(find.text('Participantes (1/5)'), findsOneWidget);
+    await tester.tap(find.byTooltip('Convidar pessoa'));
+    await tester.pumpAndSettle();
+    expect(find.text('Convites em breve'), findsOneWidget);
+    await tester.tap(find.text('Entendi'));
+    await tester.pumpAndSettle();
+    await tester.voltar();
     await tester.voltar();
 
     await tester.scrollUntilVisible(find.text('Minha conta'), 200);
@@ -337,6 +366,24 @@ void main() {
     await tester.tap(find.text('Mais'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Transferências'));
+    await tester.pumpAndSettle();
+    await tester.voltar();
+
+    await tester.scrollUntilVisible(find.text('Planos e assinatura'), 200);
+    await tester.ensureVisible(find.text('Planos e assinatura'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Planos e assinatura'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Escolher plano PRO'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anual'));
+    await tester.pumpAndSettle();
+    await tester.voltar();
+    await tester.ensureVisible(find.text('Carteira compartilhada'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Carteira compartilhada'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -900));
     await tester.pumpAndSettle();
   });
 }

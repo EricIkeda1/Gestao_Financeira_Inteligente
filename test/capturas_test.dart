@@ -51,6 +51,16 @@ void main() {
       await tester.tap(find.text('Planos e assinatura'));
       await tester.pumpAndSettle();
       await foto('9_planos');
+      await tester.tap(find.text('Escolher plano PRO'));
+      await tester.pumpAndSettle();
+      await foto('9b_escolher_plano');
+      await tester.tap(find.byTooltip('Voltar').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Carteira compartilhada'));
+      await tester.pumpAndSettle();
+      await foto('9c_carteira_compartilhada');
+      await tester.tap(find.byTooltip('Voltar').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Voltar').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Minha conta'));
