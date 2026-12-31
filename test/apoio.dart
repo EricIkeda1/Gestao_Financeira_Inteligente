@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
+import 'package:gestao_financeira_inteligente/dados/pro.dart';
 import 'package:gestao_financeira_inteligente/dados/repositorio.dart';
 import 'package:gestao_financeira_inteligente/dados/sessao.dart';
 import 'package:gestao_financeira_inteligente/main.dart';
@@ -256,6 +258,155 @@ class RepositorioFalso extends Repositorio {
     );
     notifyListeners();
   }
+
+  // Carteiras e assinatura --------------------------------------------------
+
+  static const _principal = Carteira(
+    id: 'w1',
+    nome: 'Pessoal',
+    icone: 'carteira',
+    principal: true,
+    dono: true,
+    papel: Papel.admin,
+    pessoas: 1,
+  );
+
+  @override
+  List<Carteira> carteiras = [_principal];
+  String carteiraId = 'w1';
+
+  @override
+  Carteira? get carteira => carteiras.where((c) => c.id == carteiraId).firstOrNull;
+
+  @override
+  final planos = const [
+    Plano(id: 'individual', centavosMes: 990, descontoAnual: 20, maxPessoas: 1, maxCarteiras: 10),
+    Plano(id: 'familia', centavosMes: 1490, descontoAnual: 20, maxPessoas: 5, maxCarteiras: 10),
+  ];
+
+  @override
+  Assinatura? assinatura;
+
+  List<Pessoa> participantes = const [
+    Pessoa(id: 'u1', nome: 'Eric Ikeda', papel: Papel.admin, dono: true, voce: true),
+  ];
+
+  Papel? papelDoConvite;
+
+  void assinarFamilia() => assinatura = Assinatura(
+    planoId: 'familia',
+    periodo: Periodo.mensal,
+    cancelada: false,
+    deTeste: true,
+    inicio: DateTime(2025, 11, 23),
+    validaAte: DateTime(2025, 12, 23),
+  );
+
+  @override
+  Future<void> preparar() async {}
+
+  @override
+  Future<void> recarregar() async => notifyListeners();
+
+  @override
+  Future<void> usarCarteira(String id) async {
+    carteiraId = id;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> criarCarteira(String nome, String icone) async {
+    if (assinatura == null) throw const ErroApp(Falha.limiteCarteiras);
+    carteiras = [
+      ...carteiras,
+      Carteira(
+        id: nome,
+        nome: nome,
+        icone: icone,
+        principal: false,
+        dono: true,
+        papel: Papel.admin,
+        pessoas: 1,
+      ),
+    ];
+    await usarCarteira(nome);
+  }
+
+  @override
+  Future<void> editarCarteira(String id, String nome, String icone) async => notifyListeners();
+
+  @override
+  Future<void> excluirCarteira(String id) async {
+    carteiras = [
+      for (final c in carteiras)
+        if (c.id != id) c,
+    ];
+    await usarCarteira('w1');
+  }
+
+  @override
+  Future<List<Pessoa>> pessoas(String carteiraId) async => participantes;
+
+  @override
+  Future<String> criarConvite(String carteiraId, Papel papel) async {
+    papelDoConvite = papel;
+    return 'ABCD-1234-EF56';
+  }
+
+  @override
+  Future<void> aceitarConvite(String codigo) async {
+    if (codigo != 'ABCD') throw const ErroApp(Falha.conviteInvalido);
+    carteiras = [
+      ...carteiras,
+      const Carteira(
+        id: 'w9',
+        nome: 'Casa da Mãe',
+        icone: 'familia',
+        principal: false,
+        dono: false,
+        papel: Papel.leitura,
+        pessoas: 2,
+      ),
+    ];
+    await usarCarteira('w9');
+  }
+
+  @override
+  Future<void> mudarPapel(String carteiraId, String pessoaId, Papel papel) async {
+    participantes = [
+      for (final p in participantes)
+        p.id == pessoaId
+            ? Pessoa(id: p.id, nome: p.nome, papel: papel, dono: p.dono, voce: p.voce)
+            : p,
+    ];
+    notifyListeners();
+  }
+
+  @override
+  Future<void> removerPessoa(String carteiraId, String pessoaId) async {
+    participantes = [
+      for (final p in participantes)
+        if (p.id != pessoaId) p,
+    ];
+    notifyListeners();
+  }
+
+  @override
+  Future<void> cancelarAssinatura() async {
+    final a = assinatura!;
+    assinatura = Assinatura(
+      planoId: a.planoId,
+      periodo: a.periodo,
+      cancelada: true,
+      deTeste: a.deTeste,
+      inicio: a.inicio,
+      validaAte: a.validaAte,
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<List<Cobranca>> cobrancas() async => const [];
 
   bool usuarioExcluido = false;
 

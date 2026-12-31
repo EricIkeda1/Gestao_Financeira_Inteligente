@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
+import 'package:gestao_financeira_inteligente/dados/pro.dart';
 import 'package:gestao_financeira_inteligente/dados/repositorio.dart';
 import 'package:gestao_financeira_inteligente/dados/sessao.dart';
 import 'package:http/http.dart' as http;
@@ -180,7 +181,49 @@ void main() {
     });
   });
 
+  /// Resposta do banco ao abrir. A carteira pedida é aberta, se existir.
+  Map<String, Object?> abertura(Map<dynamic, dynamic> pedido) => {
+    'atual': pedido['p_carteira'] == 'w2' ? 'w2' : 'w1',
+    'conta_principal': pedido['p_carteira'] == 'w2' ? 'c2' : 'c1',
+    'carteiras': [
+      for (final (id, nome) in [('w1', 'Pessoal'), ('w2', 'Família')])
+        {
+          'id': id,
+          'nome': nome,
+          'icone': 'carteira',
+          'principal': id == 'w1',
+          'dono': id == 'w1',
+          'papel': id == 'w1' ? 'admin' : 'leitura',
+          'pessoas': 1,
+        },
+    ],
+    'categorias': [
+      {'id': 'k1', 'nome': 'Mão de obra', 'tipo': 'receita', 'icone': 'servico'},
+    ],
+    'planos': [
+      {
+        'id': 'familia',
+        'nome': 'PRO Família',
+        'centavos_mes': 1490,
+        'desconto_anual': 20,
+        'max_pessoas': 5,
+        'max_carteiras': 10,
+        'ordem': 2,
+      },
+    ],
+    'assinatura': {
+      'plano_id': 'familia',
+      'periodo': 'anual',
+      'situacao': 'cancelada',
+      'origem': 'teste',
+      'inicio': '2025-11-23T12:00:00+00:00',
+      'valida_ate': '2025-12-23T12:00:00.123456+00:00',
+    },
+  };
+
   group('RepositorioNeon', () {
+    String? lembrada;
+
     Future<(RepositorioNeon, List<http.Request>)> criar(
       http.Response? Function(http.Request) responder,
     ) async {
@@ -193,14 +236,12 @@ void main() {
       final repo = RepositorioNeon(
         sessao,
         url: 'https://api/rest/v1',
+        aoTrocarCarteira: (id) => lembrada = id,
         cliente: MockClient((r) async {
           pedidos.add(r);
           return responder(r) ??
               switch (r.url.path) {
-                '/rest/v1/rpc/preparar_usuario' => http.Response('', 204),
-                '/rest/v1/contas' => _json([
-                  {'id': 'c1'},
-                ]),
+                '/rest/v1/rpc/abrir_app' => _json(abertura(jsonDecode(r.body) as Map)),
                 '/rest/v1/categorias' => _json([
                   {'id': 'k1', 'nome': 'Mão de obra', 'tipo': 'receita', 'icone': 'servico'},
                 ]),
@@ -211,27 +252,24 @@ void main() {
       return (repo, pedidos);
     }
 
-    test('quem já tem conta não refaz o preparo', () async {
-      final (repo, pedidos) = await criar((_) => null);
-      await repo.contas();
-      expect(pedidos.where((r) => r.url.path.endsWith('preparar_usuario')), isEmpty);
-      // Conta principal, categorias e a consulta pedida.
-      expect(pedidos, hasLength(3));
-    });
-
-    test('prepara o usuário uma vez e grava na conta principal', () async {
-      var preparado = false;
-      final (repo, pedidos) = await criar((r) {
-        if (r.url.path.endsWith('/preparar_usuario')) preparado = true;
-        if (r.url.path.endsWith('/contas') && !preparado) return _json(<Object>[]);
-        if (r.method == 'POST' && r.url.path.endsWith('/movimentos')) return http.Response('', 201);
-        return null;
-      });
+    test('abre com uma consulta só, e grava na carteira aberta', () async {
+      final (repo, pedidos) = await criar(
+        (r) => r.method == 'POST' && r.url.path.endsWith('/movimentos')
+            ? http.Response('', 201)
+            : null,
+      );
       await Future.wait([
         repo.movimentos(const FiltroMovimentos()),
         repo.evolucao(DateTime(2025, 11), 5),
       ]);
-      expect(pedidos.where((r) => r.url.path.endsWith('preparar_usuario')), hasLength(1));
+      expect(pedidos.where((r) => r.url.path.endsWith('abrir_app')), hasLength(1));
+      expect(pedidos, hasLength(3));
+      expect(pedidos[1].url.queryParameters['carteira_id'], 'eq.w1');
+      expect(jsonDecode(pedidos[2].body), {
+        'p_ate': '2025-11-01',
+        'p_meses': 5,
+        'p_carteira': 'w1',
+      });
 
       await repo.salvarMovimento(
         Movimento(
@@ -249,8 +287,49 @@ void main() {
         'categoria_id': 'k1',
         'data_hora': '2025-11-23T12:29:00',
         'conta_id': 'c1',
+        'carteira_id': 'w1',
       });
       expect(pedidos.last.headers['Authorization'], startsWith('Bearer '));
+    });
+
+    test('trocar de carteira muda os dados, a permissão e o que é lembrado', () async {
+      final (repo, pedidos) = await criar(
+        (r) => switch (r.url.path) {
+          '/rest/v1/rpc/criar_convite' => _json('ABCD-1234-EF56'),
+          '/rest/v1/rpc/aceitar_convite' => _json('w2'),
+          _ => null,
+        },
+      );
+      await repo.preparar();
+      expect(repo.podeEditar, isTrue);
+      expect(repo.plano('familia')?.centavosAno, 14304);
+      expect(repo.assinatura?.cancelada, isTrue);
+      expect(repo.assinatura?.periodo, Periodo.anual);
+      expect(await repo.criarConvite('w1', Papel.editor), 'ABCD-1234-EF56');
+
+      await repo.aceitarConvite('abcd 1234 ef56');
+      expect(repo.carteira?.nome, 'Família');
+      expect(repo.podeEditar, isFalse);
+      await repo.movimentos(const FiltroMovimentos());
+      expect(pedidos.last.url.queryParameters['carteira_id'], 'eq.w2');
+      expect(lembrada, 'w2');
+    });
+
+    test('explica os limites dos planos', () async {
+      for (final (codigo, falha) in [
+        ('GF001', Falha.limiteCarteiras),
+        ('GF002', Falha.precisaFamilia),
+        ('GF003', Falha.carteiraCheia),
+        ('GF004', Falha.conviteInvalido),
+        ('GF005', Falha.semPermissao),
+        ('42501', Falha.semPermissao),
+        ('GF006', Falha.jaParticipa),
+      ]) {
+        final (repo, _) = await criar(
+          (r) => r.url.path.endsWith('aceitar_convite') ? _json({'code': codigo}, 400) : null,
+        );
+        await expectLater(repo.aceitarConvite('x'), _falha(falha));
+      }
     });
 
     test('token recusado é renovado e a chamada repetida', () async {

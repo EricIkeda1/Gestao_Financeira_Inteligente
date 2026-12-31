@@ -58,6 +58,16 @@ class Preferencias extends ChangeNotifier {
   bool get avisarSemLancamentos => _loja.getBool('avisar_sem_lancamentos') ?? true;
   set avisarSemLancamentos(bool v) => _gravarBool('avisar_sem_lancamentos', v);
 
+  /// Última carteira aberta neste aparelho.
+  String? get carteira => _loja.getString('carteira');
+  set carteira(String? id) =>
+      id == null ? _loja.remove('carteira') : _loja.setString('carteira', id);
+
+  /// Assinatura que já teve a tela de "plano ativado".
+  String? get planoComemorado => _loja.getString('plano_comemorado');
+  set planoComemorado(String? chave) =>
+      chave == null ? _loja.remove('plano_comemorado') : _loja.setString('plano_comemorado', chave);
+
   T _ler<T extends Enum>(String chave, List<T> valores, T padrao) =>
       valores.asNameMap()[_loja.getString(chave)] ?? padrao;
 

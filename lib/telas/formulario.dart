@@ -9,13 +9,15 @@ import '../widgets/comuns.dart';
 import '../widgets/icone_categoria.dart';
 import 'categorias.dart';
 
-Future<void> abrirFormulario(BuildContext context, Tipo tipo, {Movimento? movimento}) =>
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => TelaFormulario(tipo: tipo, movimento: movimento),
-      ),
-    );
+Future<void> abrirFormulario(BuildContext context, Tipo tipo, {Movimento? movimento}) async {
+  if (!podeEditar(context)) return;
+  await Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => TelaFormulario(tipo: tipo, movimento: movimento),
+    ),
+  );
+}
 
 /// Adiciona ou edita uma receita ou despesa.
 class TelaFormulario extends StatefulWidget {

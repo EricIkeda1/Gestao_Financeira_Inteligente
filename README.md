@@ -14,7 +14,10 @@ App em Flutter para controlar receitas e despesas, com banco de dados Neon (Post
 - **Relatórios**: visão geral, gastos por categoria e evolução mensal.
 - **Opções**: categorias, moeda, data e hora, transferências entre contas, tema, cor, idioma, avisos,
   planos e minha conta (nome, senha e exclusão).
-- **Login** por e-mail e senha. Cada pessoa vê só os próprios dados.
+- **Carteiras**: separe os gastos e convide pessoas por código, como administrador, editor ou
+  leitura. O banco confere os limites do plano e as permissões.
+- **PRO**: telas de planos, pagamento e assinatura. A cobrança pelo Google Play ainda não foi ligada.
+- **Login** por e-mail e senha. Cada pessoa vê só as carteiras dela e as que foram compartilhadas.
 
 ## Como rodar
 
@@ -52,7 +55,7 @@ O app conversa com o projeto **projgestaointeligente** do Neon por HTTPS:
 
 1. O **Neon Auth** faz o login e entrega um token de curta duração.
 2. A **Neon Data API** recebe esse token e consulta o Postgres.
-3. O **RLS** (segurança por linha) do banco libera só as linhas do usuário do token.
+3. O **RLS** (segurança por linha) do banco libera só as carteiras do usuário do token.
 
 Os endereços em `lib/config.dart` são públicos e não são senhas. A senha do Postgres não fica no
 app nem neste repositório.

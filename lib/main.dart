@@ -16,7 +16,11 @@ Future<void> main() async {
   await initializeDateFormatting();
   final preferencias = await Preferencias.abrir();
   final sessao = Sessao();
-  final repositorio = RepositorioNeon(sessao);
+  final repositorio = RepositorioNeon(
+    sessao,
+    carteiraSalva: () => preferencias.carteira,
+    aoTrocarCarteira: (id) => preferencias.carteira = id,
+  );
   await sessao.iniciar();
   runApp(AppFinanceiro(preferencias: preferencias, sessao: sessao, repositorio: repositorio));
 }

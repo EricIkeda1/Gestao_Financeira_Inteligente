@@ -11,8 +11,7 @@ import '../widgets/itens_opcoes.dart';
 import 'carteira_compartilhada.dart';
 import 'escolher_plano.dart';
 
-/// Apresenta o PRO. Ele ainda não está à venda, então a tela diz que os
-/// recursos são planejados e mostra o plano atual.
+/// Apresenta o PRO e diz o que já funciona e o que ainda vem.
 class TelaPlanos extends StatelessWidget {
   const TelaPlanos({super.key});
 
@@ -24,6 +23,7 @@ class TelaPlanos extends StatelessWidget {
     final c = context.cores;
     final cor = context.preferencias.destaque.noClaro;
     final topo = Color.lerp(cor, const Color(0xFF120B22), .55)!;
+    final assinatura = context.repositorio.assinatura;
 
     return Scaffold(
       body: CustomScrollView(
@@ -91,63 +91,59 @@ class TelaPlanos extends StatelessWidget {
                       style: const TextStyle(fontSize: 15, height: 1.4),
                     ),
                     const SizedBox(height: 14),
-                    Selo(context.t('Em breve: recursos planejados', 'Coming soon: planned features')),
+                    Selo(
+                      assinatura != null
+                          ? context.t(
+                              'Você é ${nomeDoPlano(context, assinatura.planoId)}',
+                              'You are ${nomeDoPlano(context, assinatura.planoId)}',
+                            )
+                          : context.t('Assinaturas em breve', 'Subscriptions coming soon'),
+                    ),
                     const SizedBox(height: 18),
                     _Recurso(
                       icone: Icons.groups_rounded,
                       nome: context.t('Carteira compartilhada', 'Shared wallet'),
                       texto: context.t(
-                        'Adicione outras contas (ex.: família, cônjuge ou sócio) na mesma carteira.',
-                        'Add other people (family, partner or associate) to the same wallet.',
+                        'Adicione outras contas na mesma carteira.',
+                        'Add other people to the same wallet.',
                       ),
                       emDestaque: true,
                       aoTocar: () => _abrir(context, const TelaCarteiraCompartilhada()),
                     ),
                     _Recurso(
-                      icone: Icons.cloud_sync_outlined,
-                      nome: context.t('Sincronização em tempo real', 'Real-time sync'),
+                      icone: Icons.account_balance_wallet_outlined,
+                      nome: context.t('Várias carteiras', 'Multiple wallets'),
                       texto: context.t(
-                        'Seus dados em todos os dispositivos.',
-                        'Your data on every device.',
+                        'Separe pessoal, trabalho e viagem.',
+                        'Keep personal, work and travel apart.',
                       ),
                     ),
                     _Recurso(
                       icone: Icons.bar_chart_rounded,
                       nome: context.t('Relatórios avançados', 'Advanced reports'),
                       texto: context.t(
-                        'Análises detalhadas, por categoria, conta e usuário.',
-                        'Detailed analysis by category, account and user.',
+                        'Análises detalhadas por categoria.',
+                        'Detailed analysis by category.',
                       ),
+                      emBreve: true,
                     ),
                     _Recurso(
                       icone: Icons.event_repeat_outlined,
-                      nome: context.t(
-                        'Operações automáticas ilimitadas',
-                        'Unlimited automatic entries',
-                      ),
+                      nome: context.t('Operações automáticas', 'Automatic entries'),
                       texto: context.t(
-                        'Receitas e despesas recorrentes sem limite.',
-                        'Recurring income and expenses without limits.',
+                        'Receitas e despesas recorrentes.',
+                        'Recurring income and expenses.',
                       ),
+                      emBreve: true,
                     ),
                     _Recurso(
-                      icone: Icons.lock_outline_rounded,
-                      nome: context.t('Backup em nuvem', 'Cloud backup'),
+                      icone: Icons.flag_outlined,
+                      nome: context.t('Metas e objetivos', 'Goals'),
                       texto: context.t(
-                        'Segurança e recuperação de dados.',
-                        'Data safety and recovery.',
+                        'Planeje e conquiste seus objetivos.',
+                        'Plan and reach your goals.',
                       ),
-                    ),
-                    _Recurso(
-                      icone: Icons.sell_outlined,
-                      nome: context.t(
-                        'Categorias e metas ilimitadas',
-                        'Unlimited categories and goals',
-                      ),
-                      texto: context.t(
-                        'Organize do seu jeito, sem restrições.',
-                        'Organize your way, without restrictions.',
-                      ),
+                      emBreve: true,
                       ultimo: true,
                     ),
                   ],
@@ -158,9 +154,14 @@ class TelaPlanos extends StatelessWidget {
         ],
       ),
       bottomNavigationBar: BarraDeAcao(
-        texto: context.t('Escolher plano PRO', 'Choose a PRO plan'),
+        texto: assinatura == null
+            ? context.t('Escolher plano PRO', 'Choose a PRO plan')
+            : context.t('Alterar plano', 'Change plan'),
         rodape: Text(
-          context.t('Seu plano hoje: Gratuito', 'Your plan today: Free'),
+          context.t(
+            'Seu plano hoje: ${nomeDoPlano(context, assinatura?.planoId)}',
+            'Your plan today: ${nomeDoPlano(context, assinatura?.planoId)}',
+          ),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: c.textoSuave),
         ),
@@ -172,11 +173,24 @@ class TelaPlanos extends StatelessWidget {
 
 /// Botão com a coroa, preso no fim da tela, e uma linha embaixo.
 class BarraDeAcao extends StatelessWidget {
-  const BarraDeAcao({super.key, required this.texto, required this.rodape, required this.aoTocar});
+  const BarraDeAcao({
+    super.key,
+    required this.texto,
+    required this.aoTocar,
+    this.rodape,
+    this.icone,
+    this.iconeFinal,
+    this.ocupado = false,
+  });
 
   final String texto;
-  final Widget rodape;
   final VoidCallback aoTocar;
+  final Widget? rodape;
+
+  /// No lugar da coroa.
+  final IconData? icone;
+  final IconData? iconeFinal;
+  final bool ocupado;
 
   @override
   Widget build(BuildContext context) {
@@ -205,19 +219,30 @@ class BarraDeAcao extends StatelessWidget {
                       minimumSize: const Size.fromHeight(52),
                       shape: const StadiumBorder(),
                     ),
-                    onPressed: aoTocar,
+                    onPressed: ocupado ? null : aoTocar,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        ExcludeSemantics(child: Coroa(cor: c.sobreDestaque, tamanho: 26)),
+                        if (ocupado)
+                          const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          )
+                        else if (icone != null)
+                          Icon(icone, size: 22)
+                        else if (iconeFinal == null)
+                          ExcludeSemantics(child: Coroa(cor: c.sobreDestaque, tamanho: 26)),
                         const SizedBox(width: 10),
                         Flexible(child: Text(texto, textAlign: TextAlign.center)),
+                        if (iconeFinal != null) ...[
+                          const SizedBox(width: 10),
+                          Icon(iconeFinal, size: 22),
+                        ],
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                rodape,
+                if (rodape != null) ...[const SizedBox(height: 8), rodape!],
               ],
             ),
           ),
@@ -234,6 +259,7 @@ class _Recurso extends StatelessWidget {
     required this.texto,
     this.emDestaque = false,
     this.ultimo = false,
+    this.emBreve = false,
     this.aoTocar,
   });
 
@@ -242,6 +268,9 @@ class _Recurso extends StatelessWidget {
   final String texto;
   final bool emDestaque;
   final bool ultimo;
+
+  /// Anunciado, mas ainda não existe no app.
+  final bool emBreve;
   final VoidCallback? aoTocar;
 
   @override
@@ -278,6 +307,10 @@ class _Recurso extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (emBreve) ...[
+                      const SizedBox(width: 8),
+                      Selo(context.t('Em breve', 'Soon'), discreto: true),
+                    ],
                     if (aoTocar != null) Icon(Icons.chevron_right_rounded, color: c.texto),
                   ],
                 ),
@@ -287,29 +320,6 @@ class _Recurso extends StatelessWidget {
         ),
         if (!ultimo && !emDestaque) const Divider(indent: 76, endIndent: 8),
       ],
-    );
-  }
-}
-
-/// Ícone dentro de um círculo na cor do app.
-class IconeRedondo extends StatelessWidget {
-  const IconeRedondo({super.key, required this.icone, this.tamanho = 52});
-  final IconData icone;
-  final double tamanho;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.cores;
-    return ExcludeSemantics(
-      child: Container(
-        width: tamanho,
-        height: tamanho,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Color.alphaBlend(c.destaque.withValues(alpha: c.escuro ? .2 : .13), c.fundo),
-        ),
-        child: Icon(icone, size: tamanho * .52, color: c.destaque),
-      ),
     );
   }
 }
@@ -362,3 +372,10 @@ class _PintorDeOndas extends CustomPainter {
   bool shouldRepaint(_PintorDeOndas antigo) =>
       antigo.topo != topo || antigo.cor != cor || antigo.fundo != fundo;
 }
+
+/// "PRO Família", "PRO Individual" ou "Gratuito".
+String nomeDoPlano(BuildContext context, String? id) => switch (id) {
+  'familia' => context.t('PRO Família', 'PRO Family'),
+  'individual' => 'PRO Individual',
+  _ => context.t('Gratuito', 'Free'),
+};

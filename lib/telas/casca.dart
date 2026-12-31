@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../dados/modelos.dart';
+import '../dados/repositorio.dart';
 import '../escopo.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
@@ -9,6 +10,7 @@ import 'formulario.dart';
 import 'inicio.dart';
 import 'movimentos.dart';
 import 'opcoes.dart';
+import 'plano_ativado.dart';
 import 'relatorios.dart';
 
 /// Abas principais e a barra inferior com o botão "+".
@@ -19,7 +21,7 @@ class Casca extends StatefulWidget {
   State<Casca> createState() => _CascaState();
 }
 
-class _CascaState extends State<Casca> {
+class _CascaState extends State<Casca> with WidgetsBindingObserver {
   int _aba = 0;
   final _visitadas = {0};
   late DateTime _mes = inicioDoMes(context.agora);
@@ -30,6 +32,60 @@ class _CascaState extends State<Casca> {
   });
 
   void _mudarMes(DateTime mes) => setState(() => _mes = mes);
+
+  Repositorio? _repositorio;
+  DateTime? _saiuEm;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_repositorio != null) return;
+    final repositorio = context.repositorio..addListener(_comemorarPlano);
+    _repositorio = repositorio;
+    // Se falhar, a própria tela Início mostra o erro.
+    repositorio.preparar().then((_) => _comemorarPlano(), onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _repositorio?.removeListener(_comemorarPlano);
+    super.dispose();
+  }
+
+  /// Ao voltar para o app, busca o que outras pessoas lançaram na carteira.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.paused) _saiuEm = DateTime.now();
+    if (estado != AppLifecycleState.resumed) return;
+    final saiu = _saiuEm;
+    if (saiu == null || DateTime.now().difference(saiu).inMinutes < 1) return;
+    _saiuEm = null;
+    _repositorio?.recarregar().catchError((_) {});
+  }
+
+  /// Mostra a tela de "plano ativado" uma vez para cada assinatura nova.
+  void _comemorarPlano() {
+    if (!mounted) return;
+    final assinatura = _repositorio?.assinatura;
+    final preferencias = context.preferencias;
+    if (assinatura == null ||
+        assinatura.cancelada ||
+        preferencias.planoComemorado == assinatura.chave) {
+      return;
+    }
+    preferencias.planoComemorado = assinatura.chave;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => TelaPlanoAtivado(assinatura: assinatura)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +119,7 @@ class _CascaState extends State<Casca> {
   }
 
   Future<void> _escolherLancamento(BuildContext context) async {
+    if (!podeEditar(context)) return;
     final c = context.cores;
     final tipo = await showModalBottomSheet<Tipo>(
       context: context,

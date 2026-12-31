@@ -1,28 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../dados/pro.dart';
 import '../escopo.dart';
-import '../formatos.dart';
-import '../preferencias.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../widgets/itens_opcoes.dart';
 import '../widgets/transicoes.dart';
+import 'pagamento.dart';
 import 'planos.dart';
 
-const descontoAnual = 20;
-
-enum PlanoPro {
-  individual(990),
-  familia(1490);
-
-  const PlanoPro(this.centavosPorMes);
-  final int centavosPorMes;
-
-  /// Doze meses com o desconto anual.
-  int get centavosPorAno => centavosPorMes * 12 * (100 - descontoAnual) ~/ 100;
-}
-
-/// Escolha entre os planos. A compra ainda não existe: o botão explica isso e
-/// não cobra nada.
+/// Escolha entre os planos. Preços e limites vêm do banco.
 class TelaEscolherPlano extends StatefulWidget {
   const TelaEscolherPlano({super.key});
 
@@ -31,122 +18,102 @@ class TelaEscolherPlano extends StatefulWidget {
 }
 
 class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
-  bool _anual = false;
-  PlanoPro _plano = PlanoPro.familia;
+  late Periodo _periodo = context.repositorio.assinatura?.periodo ?? Periodo.mensal;
+  late String _escolhido = context.repositorio.assinatura?.planoId ?? 'familia';
 
-  String _nome(PlanoPro plano) => switch (plano) {
-    PlanoPro.individual => context.t('PRO Individual', 'PRO Individual'),
-    PlanoPro.familia => context.t('PRO Família', 'PRO Family'),
-  };
-
-  /// O preço é sempre em reais, mesmo se a pessoa usa outra moeda no app.
-  String _reais(int centavos) => Formatos(
-    idioma: context.preferencias.idioma,
-    moeda: Moeda.real,
-    data: FormatoData.mesPorExtenso,
-    relogio24h: true,
-  ).dinheiro(centavos);
-
-  Future<void> _assinar() => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(context.t('Assinatura em breve', 'Subscriptions coming soon')),
-      content: Text(
-        context.t(
-          'O ${_nome(_plano)} ainda não está à venda. Nada foi cobrado, '
-              'e você continua no plano Gratuito.',
-          '${_nome(_plano)} is not on sale yet. Nothing was charged, '
-              'and you are still on the Free plan.',
-        ),
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: Cabecalho(titulo: context.t('Escolha seu plano', 'Choose your plan')),
+    body: Coluna(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(margem, 8, margem, 24),
+        children: [
+          Carregador<List<Plano>>(
+            chave: 0,
+            buscar: () async {
+              final repositorio = context.repositorio;
+              await repositorio.preparar();
+              return repositorio.planos;
+            },
+            construir: _conteudo,
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.t('Entendi', 'Got it')),
-        ),
-      ],
+    ),
+    bottomNavigationBar: BarraDeAcao(
+      texto: context.t('Continuar', 'Continue'),
+      iconeFinal: Icons.arrow_forward_rounded,
+      aoTocar: () {
+        final plano = context.repositorio.plano(_escolhido);
+        if (plano == null) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => TelaPagamento(plano: plano, periodo: _periodo),
+          ),
+        );
+      },
     ),
   );
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.cores;
-    return Scaffold(
-      appBar: Cabecalho(titulo: context.t('Escolha seu plano', 'Choose your plan')),
-      body: Coluna(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(margem, 8, margem, 24),
-          children: [
-            EntradaSuave(
-              child: _SeletorDePeriodo(
-                anual: _anual,
-                aoMudar: (v) => setState(() => _anual = v),
-              ),
-            ),
-            const SizedBox(height: 20),
-            _cartao(
-              PlanoPro.individual,
-              ordem: 1,
-              icone: Icons.person_rounded,
-              texto: context.t('Ideal para uso pessoal.', 'Great for personal use.'),
-              itens: [
-                context.t('Todos os recursos premium', 'All premium features'),
-                context.t('Backup em nuvem', 'Cloud backup'),
-                context.t('Relatórios avançados', 'Advanced reports'),
-                context.t('Suporte prioritário', 'Priority support'),
-              ],
-            ),
-            const SizedBox(height: 24),
-            _cartao(
-              PlanoPro.familia,
-              ordem: 2,
-              icone: Icons.groups_rounded,
-              texto: context.t(
-                'Compartilhe a mesma carteira com até 5 contas.',
-                'Share the same wallet with up to 5 accounts.',
-              ),
-              itens: [
-                context.t('Tudo do plano Individual', 'Everything in Individual'),
-                context.t('Até 5 usuários na mesma carteira', 'Up to 5 users in one wallet'),
-                context.t(
-                  'Controle por perfil (Admin, Editor, Leitura)',
-                  'Profile control (Admin, Editor, Viewer)',
-                ),
-                context.t(
-                  'Histórico unificado e em tempo real',
-                  'Unified, real-time history',
-                ),
-              ],
-              etiqueta: context.t('Recomendado', 'Recommended'),
-            ),
-          ],
+  Widget _conteudo(BuildContext context, List<Plano> planos) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      EntradaSuave(
+        child: _SeletorDePeriodo(
+          anual: _periodo == Periodo.anual,
+          desconto: planos.first.descontoAnual,
+          aoMudar: (anual) =>
+              setState(() => _periodo = anual ? Periodo.anual : Periodo.mensal),
         ),
       ),
-      bottomNavigationBar: BarraDeAcao(
-        texto: context.t('Assinar agora', 'Subscribe now'),
-        rodape: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.lock_outline_rounded, size: 17, color: c.textoSuave),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                context.t(
-                  'Em breve, com pagamento pelo Google Play',
-                  'Coming soon, with payment through Google Play',
-                ),
-                style: TextStyle(fontSize: 13, color: c.textoSuave),
-              ),
-            ),
-          ],
+      for (final (i, plano) in planos.indexed) ...[
+        const SizedBox(height: 24),
+        _cartao(
+          plano,
+          ordem: i + 1,
+          icone: plano.familia ? Icons.groups_rounded : Icons.person_rounded,
+          texto: plano.familia
+              ? context.t(
+                  'Compartilhe a mesma carteira com até ${plano.maxPessoas} pessoas.',
+                  'Share the same wallet with up to ${plano.maxPessoas} people.',
+                )
+              : context.t('Ideal para uso pessoal.', 'Great for personal use.'),
+          itens: plano.familia
+              ? [
+                  context.t('Tudo do plano Individual', 'Everything in Individual'),
+                  context.t(
+                    'Até ${plano.maxPessoas} pessoas na mesma carteira',
+                    'Up to ${plano.maxPessoas} people in one wallet',
+                  ),
+                  context.t(
+                    'Controle por perfil (Admin, Editor, Leitura)',
+                    'Profile control (Admin, Editor, Viewer)',
+                  ),
+                  context.t('Histórico unificado', 'Unified history'),
+                ]
+              : [
+                  context.t(
+                    'Até ${plano.maxCarteiras} carteiras separadas',
+                    'Up to ${plano.maxCarteiras} separate wallets',
+                  ),
+                  context.t(
+                    'Os próximos recursos do PRO, assim que saírem',
+                    'Upcoming PRO features as soon as they launch',
+                  ),
+                ],
+          etiqueta: plano.id == context.repositorio.assinatura?.planoId
+              ? context.t('Seu plano', 'Your plan')
+              : plano.familia
+              ? context.t('Recomendado', 'Recommended')
+              : null,
         ),
-        aoTocar: _assinar,
-      ),
-    );
-  }
+      ],
+    ],
+  );
 
   Widget _cartao(
-    PlanoPro plano, {
+    Plano plano, {
     required int ordem,
     required IconData icone,
     required String texto,
@@ -154,8 +121,10 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
     String? etiqueta,
   }) {
     final c = context.cores;
-    final escolhido = plano == _plano;
-    final porMes = _anual ? plano.centavosPorAno ~/ 12 : plano.centavosPorMes;
+    final f = context.formatos;
+    final anual = _periodo == Periodo.anual;
+    final escolhido = plano.id == _escolhido;
+    final porMes = plano.centavosPorMes(_periodo);
     final duracao = duracaoPara(context);
 
     final cartao = Semantics(
@@ -174,7 +143,7 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
           type: MaterialType.transparency,
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
-            onTap: () => setState(() => _plano = plano),
+            onTap: () => setState(() => _escolhido = plano.id),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
               child: Column(
@@ -190,7 +159,7 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _nome(plano),
+                              nomeDoPlano(context, plano.id),
                               style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 2),
@@ -203,7 +172,7 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
                               curve: Curves.easeInOutCubic,
                               builder: (context, valor, _) => Text.rich(
                                 TextSpan(
-                                  text: _reais(valor),
+                                  text: f.reais(valor),
                                   style: const TextStyle(
                                     fontSize: 23,
                                     fontWeight: FontWeight.w700,
@@ -222,42 +191,20 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
                               ),
                             ),
                             _TextoQueAparece(
-                              texto: _anual
+                              texto: anual
                                   ? context.t(
-                                      '${_reais(plano.centavosPorAno)} por ano',
-                                      '${_reais(plano.centavosPorAno)} per year',
+                                      '${f.reais(plano.centavosAno)} por ano',
+                                      '${f.reais(plano.centavosAno)} per year',
                                     )
                                   : null,
                             ),
                           ],
                         ),
                       ),
-                      AnimatedSwitcher(
-                        duration: duracao,
-                        child: Icon(
-                          escolhido
-                              ? Icons.radio_button_checked_rounded
-                              : Icons.radio_button_unchecked_rounded,
-                          key: ValueKey(escolhido),
-                          size: 28,
-                          color: escolhido ? c.destaque : c.textoSuave,
-                        ),
-                      ),
+                      BolinhaDeEscolha(marcada: escolhido),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  for (final item in itens)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.check_rounded, size: 21, color: c.destaque),
-                          const SizedBox(width: 12),
-                          Expanded(child: Text(item, style: const TextStyle(fontSize: 15))),
-                        ],
-                      ),
-                    ),
+                  _ListaQueAbre(aberta: escolhido, itens: itens),
                 ],
               ),
             ),
@@ -295,6 +242,46 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
   }
 }
 
+/// Os benefícios aparecem só no plano escolhido.
+class _ListaQueAbre extends StatelessWidget {
+  const _ListaQueAbre({required this.aberta, required this.itens});
+  final bool aberta;
+  final List<String> itens;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    final conteudo = !aberta
+        ? const SizedBox(width: double.infinity)
+        : Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Column(
+              children: [
+                for (final item in itens)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.check_rounded, size: 21, color: c.destaque),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(item, style: const TextStyle(fontSize: 15))),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          );
+    if (MediaQuery.disableAnimationsOf(context)) return conteudo;
+    return AnimatedSize(
+      duration: duracaoTransicao,
+      curve: Curves.easeInOutCubic,
+      alignment: Alignment.topCenter,
+      child: conteudo,
+    );
+  }
+}
+
 /// Abre espaço e surge aos poucos; sem texto, some do mesmo jeito.
 class _TextoQueAparece extends StatelessWidget {
   const _TextoQueAparece({required this.texto});
@@ -324,8 +311,13 @@ class _TextoQueAparece extends StatelessWidget {
 }
 
 class _SeletorDePeriodo extends StatelessWidget {
-  const _SeletorDePeriodo({required this.anual, required this.aoMudar});
+  const _SeletorDePeriodo({
+    required this.anual,
+    required this.desconto,
+    required this.aoMudar,
+  });
   final bool anual;
+  final int desconto;
   final ValueChanged<bool> aoMudar;
 
   @override
@@ -333,7 +325,7 @@ class _SeletorDePeriodo extends StatelessWidget {
     final c = context.cores;
     final duracao = duracaoPara(context);
 
-    Widget opcao(bool valor, String nome, {bool desconto = false}) {
+    Widget opcao(bool valor, String nome, {bool mostrarDesconto = false}) {
       final ativo = valor == anual;
       return Expanded(
         child: Semantics(
@@ -359,7 +351,7 @@ class _SeletorDePeriodo extends StatelessWidget {
                       ),
                       child: Text(nome),
                     ),
-                    if (desconto) ...[
+                    if (mostrarDesconto) ...[
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -367,9 +359,9 @@ class _SeletorDePeriodo extends StatelessWidget {
                           color: Color(0xFF0A7F08),
                           shape: StadiumBorder(),
                         ),
-                        child: const Text(
-                          '-$descontoAnual%',
-                          style: TextStyle(
+                        child: Text(
+                          '-$desconto%',
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
@@ -415,7 +407,7 @@ class _SeletorDePeriodo extends StatelessWidget {
             Row(
               children: [
                 opcao(false, context.t('Mensal', 'Monthly')),
-                opcao(true, context.t('Anual', 'Yearly'), desconto: true),
+                opcao(true, context.t('Anual', 'Yearly'), mostrarDesconto: true),
               ],
             ),
           ],

@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../avisos.dart';
 import '../dados/modelos.dart';
+import '../dados/pro.dart';
 import '../escopo.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
 import '../widgets/linha_movimento.dart';
 import 'formulario.dart';
+import 'minhas_carteiras.dart';
 
 typedef _Dados = ({
   ResumoMes resumo,
@@ -56,8 +58,11 @@ class TelaInicio extends StatelessWidget {
     child: Coluna(
       child: RefreshIndicator(
         onRefresh: () async {
-          context.repositorio.atualizar();
-          await Future<void>.delayed(const Duration(milliseconds: 500));
+          try {
+            await context.repositorio.recarregar();
+          } catch (erro) {
+            if (context.mounted) avisar(context, explicarErro(context, erro));
+          }
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -137,6 +142,10 @@ class TelaInicio extends StatelessWidget {
           ),
           style: TextStyle(color: c.textoSuave, height: 1.35),
         ),
+        if (context.repositorio.carteiras.length > 1) ...[
+          const SizedBox(height: 12),
+          _CarteiraAberta(carteira: context.repositorio.carteira!),
+        ],
         const SizedBox(height: 16),
         SeletorDeMes(mes: mes, aoMudar: aoMudarMes),
         const SizedBox(height: 14),
@@ -299,6 +308,51 @@ class Logotipo extends StatelessWidget {
           ),
         ),
         child: Icon(Icons.bar_chart_rounded, color: Colors.white, size: tamanho * .66),
+      ),
+    );
+  }
+}
+
+/// Mostra qual carteira está aberta e leva à troca.
+class _CarteiraAberta extends StatelessWidget {
+  const _CarteiraAberta({required this.carteira});
+  final Carteira carteira;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Material(
+        color: c.destaqueSuave,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const TelaMinhasCarteiras()),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(iconeDaCarteira(carteira.icone), size: 20),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    carteira.nome,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

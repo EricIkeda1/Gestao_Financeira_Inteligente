@@ -19,6 +19,14 @@ class Formatos {
   final FormatoData data;
   final bool relogio24h;
 
+  /// Preços dos planos são sempre em reais, seja qual for a moeda escolhida.
+  String reais(int centavos) => Formatos(
+    idioma: idioma,
+    moeda: Moeda.real,
+    data: data,
+    relogio24h: relogio24h,
+  ).dinheiro(centavos);
+
   String get _local => idioma.locale.toString();
   bool get _portugues => idioma == Idioma.portugues;
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tema.dart';
+import 'transicoes.dart';
 
 /// Faixa com o título de um grupo de opções.
 class SecaoOpcoes extends StatelessWidget {
@@ -180,6 +181,127 @@ class Selo extends StatelessWidget {
           fontWeight: FontWeight.w700,
           color: discreto ? c.texto : c.sobreDestaque,
         ),
+      ),
+    );
+  }
+}
+
+/// Cartão de escolha única, com ícone, texto e a bolinha à direita.
+class OpcaoMarcavel extends StatelessWidget {
+  const OpcaoMarcavel({
+    super.key,
+    required this.marca,
+    required this.nome,
+    required this.texto,
+    required this.marcada,
+    required this.aoTocar,
+  });
+
+  final Widget marca;
+  final String nome;
+  final String texto;
+  final bool marcada;
+  final VoidCallback aoTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    final duracao = duracaoPara(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          inMutuallyExclusiveGroup: true,
+          checked: marcada,
+          child: AnimatedContainer(
+            duration: duracao,
+            decoration: BoxDecoration(
+              color: marcada ? c.destaqueSuave : c.barra,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: marcada ? c.destaque : c.borda, width: 2),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: aoTocar,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 44,
+                        child: Center(child: ExcludeSemantics(child: marca)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              nome,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              texto,
+                              style: TextStyle(fontSize: 13, height: 1.3, color: c.textoSuave),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      BolinhaDeEscolha(marcada: marcada),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BolinhaDeEscolha extends StatelessWidget {
+  const BolinhaDeEscolha({super.key, required this.marcada});
+  final bool marcada;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    return AnimatedSwitcher(
+      duration: duracaoPara(context),
+      child: Icon(
+        marcada ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+        key: ValueKey(marcada),
+        size: 28,
+        color: marcada ? c.destaque : c.textoSuave,
+      ),
+    );
+  }
+}
+
+/// Ícone dentro de um círculo na cor do app.
+class IconeRedondo extends StatelessWidget {
+  const IconeRedondo({super.key, required this.icone, this.tamanho = 52});
+  final IconData icone;
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    return ExcludeSemantics(
+      child: Container(
+        width: tamanho,
+        height: tamanho,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Color.alphaBlend(c.destaque.withValues(alpha: c.escuro ? .2 : .13), c.fundo),
+        ),
+        child: Icon(icone, size: tamanho * .52, color: c.destaque),
       ),
     );
   }

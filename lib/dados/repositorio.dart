@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../config.dart';
 import 'erros.dart';
 import 'modelos.dart';
+import 'pro.dart';
 import 'sessao.dart';
 
 /// Tudo o que as telas precisam ler e gravar. Avisa quem escuta sempre que os
@@ -47,6 +48,47 @@ abstract class Repositorio extends ChangeNotifier {
   });
   Future<void> excluirTransferencia(String id);
 
+  // Carteiras e assinatura. Os dados acima são sempre da carteira aberta.
+  List<Carteira> get carteiras;
+
+  /// A carteira aberta; nula até o primeiro carregamento.
+  Carteira? get carteira;
+  bool get podeEditar => carteira?.papel.podeEditar ?? true;
+
+  List<Plano> get planos;
+  Plano? plano(String id) {
+    for (final p in planos) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  /// Nula no plano Gratuito.
+  Assinatura? get assinatura;
+
+  /// Espera o primeiro carregamento.
+  Future<void> preparar();
+
+  /// Relê carteiras, categorias e assinatura, e atualiza as telas.
+  Future<void> recarregar();
+  Future<void> usarCarteira(String id);
+  Future<void> criarCarteira(String nome, String icone);
+  Future<void> editarCarteira(String id, String nome, String icone);
+  Future<void> excluirCarteira(String id);
+
+  Future<List<Pessoa>> pessoas(String carteiraId);
+
+  /// Devolve o código, que só aparece desta vez.
+  Future<String> criarConvite(String carteiraId, Papel papel);
+
+  /// Entra na carteira do convite e a abre.
+  Future<void> aceitarConvite(String codigo);
+  Future<void> mudarPapel(String carteiraId, String pessoaId, Papel papel);
+  Future<void> removerPessoa(String carteiraId, String pessoaId);
+
+  Future<void> cancelarAssinatura();
+  Future<List<Cobranca>> cobrancas();
+
   /// Apaga o usuário e todos os dados dele. Não tem volta.
   Future<void> excluirUsuario();
 
@@ -55,8 +97,13 @@ abstract class Repositorio extends ChangeNotifier {
 
 /// Fala com o Postgres pela Neon Data API (REST no padrão PostgREST).
 class RepositorioNeon extends Repositorio {
-  RepositorioNeon(this._sessao, {http.Client? cliente, this.url = neonDataApiUrl})
-    : _http = cliente ?? http.Client() {
+  RepositorioNeon(
+    this._sessao, {
+    http.Client? cliente,
+    this.url = neonDataApiUrl,
+    this.carteiraSalva,
+    this.aoTrocarCarteira,
+  }) : _http = cliente ?? http.Client() {
     _sessao.addListener(_aoMudarSessao);
   }
 
@@ -64,18 +111,44 @@ class RepositorioNeon extends Repositorio {
   final http.Client _http;
   final String url;
 
+  /// A carteira que estava aberta da última vez.
+  final String? Function()? carteiraSalva;
+  final void Function(String id)? aoTrocarCarteira;
+
   List<Categoria> _categorias = const [];
+  List<Carteira> _carteiras = const [];
+  List<Plano> _planos = const [];
+  Assinatura? _assinatura;
+  String? _carteiraId;
   String? _contaPrincipal;
   Future<void>? _preparo;
   String _usuario = '';
 
   @override
   List<Categoria> get categorias => _categorias;
+  @override
+  List<Carteira> get carteiras => _carteiras;
+  @override
+  List<Plano> get planos => _planos;
+  @override
+  Assinatura? get assinatura => _assinatura;
+  @override
+  Carteira? get carteira {
+    for (final c in _carteiras) {
+      if (c.id == _carteiraId) return c;
+    }
+    return null;
+  }
+
+  String get _filtroDaCarteira => 'eq.$_carteiraId';
 
   void _aoMudarSessao() {
     if (_sessao.email == _usuario) return;
     _usuario = _sessao.email;
     _categorias = const [];
+    _carteiras = const [];
+    _assinatura = null;
+    _carteiraId = null;
     _contaPrincipal = null;
     _preparo = null;
   }
@@ -86,32 +159,142 @@ class RepositorioNeon extends Repositorio {
     super.dispose();
   }
 
-  /// Garante conta e categorias iniciais antes da primeira consulta.
+  /// Garante que a carteira esteja aberta antes de qualquer consulta.
   Future<void> _pronto() {
-    final preparo = _preparo ??= _preparar();
+    final preparo = _preparo ??= _abrir(carteiraSalva?.call());
     return preparo.onError((Object erro, StackTrace pilha) {
       if (identical(_preparo, preparo)) _preparo = null;
       Error.throwWithStackTrace(erro, pilha);
     });
   }
 
-  Future<void> _preparar() async {
-    // Só o primeiro acesso precisa criar a conta e as categorias iniciais.
-    var contas = await _contasPrincipais();
-    if (contas.isEmpty) {
-      await _chamar('POST', '/rpc/preparar_usuario', corpo: const {});
-      contas = await _contasPrincipais();
-    }
-    _contaPrincipal = contas.single['id'] as String;
-    await _lerCategorias();
+  /// Uma única chamada traz tudo o que o app precisa para abrir. No primeiro
+  /// acesso, o banco cria a carteira e as categorias iniciais.
+  Future<void> _abrir(String? id) async {
+    final usuario = _usuario;
+    final resposta = await _chamar('POST', '/rpc/abrir_app', corpo: {'p_carteira': id});
+    if (usuario != _usuario) throw const ErroApp(Falha.sessaoExpirada);
+    final corpo = jsonDecode(utf8.decode(resposta.bodyBytes)) as Map<String, dynamic>;
+    List<T> ler<T>(String campo, T Function(Map<String, dynamic>) deJson) => [
+      for (final item in corpo[campo] as List) deJson(item as Map<String, dynamic>),
+    ];
+    _carteiras = ler('carteiras', Carteira.deJson);
+    _categorias = ler('categorias', Categoria.deJson);
+    _planos = ler('planos', Plano.deJson);
+    final assinatura = corpo['assinatura'] as Map<String, dynamic>?;
+    _assinatura = assinatura == null ? null : Assinatura.deJson(assinatura);
+    _contaPrincipal = corpo['conta_principal'] as String;
+    _carteiraId = corpo['atual'] as String;
+    aoTrocarCarteira?.call(_carteiraId!);
   }
 
-  Future<List<Map<String, dynamic>>> _contasPrincipais() =>
-      _lista('/contas', {'select': 'id', 'principal': 'is.true'});
+  @override
+  Future<void> preparar() => _pronto();
+
+  @override
+  Future<void> recarregar() async {
+    await _abrir(_carteiraId ?? carteiraSalva?.call());
+    _preparo = Future.value();
+    notifyListeners();
+  }
+
+  @override
+  Future<void> usarCarteira(String id) async {
+    if (id == _carteiraId) return;
+    await _abrir(id);
+    _preparo = Future.value();
+    notifyListeners();
+  }
+
+  @override
+  Future<void> criarCarteira(String nome, String icone) async {
+    final resposta = await _chamar(
+      'POST',
+      '/rpc/criar_carteira',
+      corpo: {'p_nome': nome, 'p_icone': icone},
+    );
+    await usarCarteira(jsonDecode(resposta.body) as String);
+  }
+
+  @override
+  Future<void> editarCarteira(String id, String nome, String icone) async {
+    await _chamar(
+      'PATCH',
+      '/carteiras',
+      consulta: {'id': 'eq.$id'},
+      corpo: {'nome': nome, 'icone': icone},
+    );
+    await recarregar();
+  }
+
+  @override
+  Future<void> excluirCarteira(String id) async {
+    await _chamar('POST', '/rpc/excluir_carteira', corpo: {'p_carteira': id});
+    await recarregar();
+  }
+
+  @override
+  Future<List<Pessoa>> pessoas(String carteiraId) async {
+    final linhas = await _rpc('pessoas_da_carteira', {'p_carteira': carteiraId});
+    return [for (final l in linhas) Pessoa.deJson(l)];
+  }
+
+  @override
+  Future<String> criarConvite(String carteiraId, Papel papel) async {
+    final resposta = await _chamar(
+      'POST',
+      '/rpc/criar_convite',
+      corpo: {'p_carteira': carteiraId, 'p_papel': papel.name},
+    );
+    return jsonDecode(resposta.body) as String;
+  }
+
+  @override
+  Future<void> aceitarConvite(String codigo) async {
+    final resposta = await _chamar('POST', '/rpc/aceitar_convite', corpo: {'p_codigo': codigo});
+    await usarCarteira(jsonDecode(resposta.body) as String);
+  }
+
+  @override
+  Future<void> mudarPapel(String carteiraId, String pessoaId, Papel papel) async {
+    await _chamar(
+      'POST',
+      '/rpc/mudar_papel',
+      corpo: {'p_carteira': carteiraId, 'p_usuario': pessoaId, 'p_papel': papel.name},
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<void> removerPessoa(String carteiraId, String pessoaId) async {
+    await _chamar(
+      'POST',
+      '/rpc/remover_pessoa',
+      corpo: {'p_carteira': carteiraId, 'p_usuario': pessoaId},
+    );
+    await recarregar();
+  }
+
+  @override
+  Future<void> cancelarAssinatura() async {
+    await _chamar('POST', '/rpc/cancelar_assinatura', corpo: const {});
+    await recarregar();
+  }
+
+  @override
+  Future<List<Cobranca>> cobrancas() async {
+    final linhas = await _lista('/cobrancas', {
+      'select': 'plano_id,centavos,situacao,cobrada_em',
+      'order': 'cobrada_em.desc',
+      'limit': '100',
+    });
+    return [for (final l in linhas) Cobranca.deJson(l)];
+  }
 
   Future<void> _lerCategorias() async {
     final linhas = await _lista('/categorias', {
       'select': 'id,nome,tipo,icone',
+      'carteira_id': _filtroDaCarteira,
       'order': 'nome.asc',
     });
     _categorias = [for (final l in linhas) Categoria.deJson(l)];
@@ -126,14 +309,22 @@ class RepositorioNeon extends Repositorio {
   @override
   Future<List<ResumoMes>> evolucao(DateTime ate, int meses) async {
     await _pronto();
-    final linhas = await _rpc('resumo_mensal', {'p_ate': dataIso(ate), 'p_meses': meses});
+    final linhas = await _rpc('resumo_mensal', {
+      'p_ate': dataIso(ate),
+      'p_meses': meses,
+      'p_carteira': _carteiraId!,
+    });
     return [for (final l in linhas) ResumoMes.deJson(l)];
   }
 
   @override
   Future<List<TotalCategoria>> porCategoria(DateTime mes, Tipo tipo) async {
     await _pronto();
-    final linhas = await _rpc('resumo_categorias', {'p_mes': dataIso(mes), 'p_tipo': tipo.name});
+    final linhas = await _rpc('resumo_categorias', {
+      'p_mes': dataIso(mes),
+      'p_tipo': tipo.name,
+      'p_carteira': _carteiraId!,
+    });
     return [for (final l in linhas) TotalCategoria.deJson(l)];
   }
 
@@ -146,7 +337,10 @@ class RepositorioNeon extends Repositorio {
     await _pronto();
     final linhas = await _lista(
       '/movimentos',
-      consultaDeMovimentos(filtro, _categorias, limite: limite, pular: pular),
+      {
+        ...consultaDeMovimentos(filtro, _categorias, limite: limite, pular: pular),
+        'carteira_id': _filtroDaCarteira,
+      },
     );
     return [for (final l in linhas) Movimento.deJson(l)];
   }
@@ -155,7 +349,11 @@ class RepositorioNeon extends Repositorio {
   Future<void> salvarMovimento(Movimento m) async {
     await _pronto();
     if (m.id == null) {
-      await _chamar('POST', '/movimentos', corpo: {...m.paraJson(), 'conta_id': _contaPrincipal});
+      await _chamar('POST', '/movimentos', corpo: {
+        ...m.paraJson(),
+        'conta_id': _contaPrincipal,
+        'carteira_id': _carteiraId,
+      });
     } else {
       await _chamar('PATCH', '/movimentos', consulta: {'id': 'eq.${m.id}'}, corpo: m.paraJson());
     }
@@ -177,7 +375,12 @@ class RepositorioNeon extends Repositorio {
       await _chamar(
         'POST',
         '/categorias',
-        corpo: {'nome': nome, 'tipo': tipo.name, 'icone': icone},
+        corpo: {
+          'nome': nome,
+          'tipo': tipo.name,
+          'icone': icone,
+          'carteira_id': _carteiraId,
+        },
       );
     } else {
       await _chamar(
@@ -203,6 +406,7 @@ class RepositorioNeon extends Repositorio {
     await _pronto();
     final linhas = await _lista('/saldos_contas', {
       'select': 'id,nome,principal,saldo',
+      'carteira_id': _filtroDaCarteira,
       'order': 'principal.desc,criada_em.asc',
     });
     return [for (final l in linhas) Conta.deJson(l)];
@@ -211,7 +415,7 @@ class RepositorioNeon extends Repositorio {
   @override
   Future<void> salvarConta({String? id, required String nome}) async {
     if (id == null) {
-      await _chamar('POST', '/contas', corpo: {'nome': nome});
+      await _chamar('POST', '/contas', corpo: {'nome': nome, 'carteira_id': _carteiraId});
     } else {
       await _chamar('PATCH', '/contas', consulta: {'id': 'eq.$id'}, corpo: {'nome': nome});
     }
@@ -226,6 +430,7 @@ class RepositorioNeon extends Repositorio {
     await _pronto();
     final linhas = await _lista('/transferencias', {
       'select': 'id,origem_id,destino_id,valor,data_hora',
+      'carteira_id': _filtroDaCarteira,
       'order': 'data_hora.desc,id.desc',
       'limit': '100',
     });
@@ -247,6 +452,7 @@ class RepositorioNeon extends Repositorio {
         'destino_id': destinoId,
         'valor': decimalDe(centavos),
         'data_hora': dataHoraIso(quando),
+        'carteira_id': _carteiraId,
       },
     );
     notifyListeners();
@@ -319,6 +525,12 @@ class RepositorioNeon extends Repositorio {
     final falha = switch (codigo) {
       '23503' => Falha.emUso,
       '23505' => Falha.nomeRepetido,
+      'GF001' => Falha.limiteCarteiras,
+      'GF002' => Falha.precisaFamilia,
+      'GF003' => Falha.carteiraCheia,
+      'GF004' => Falha.conviteInvalido,
+      'GF005' || '42501' => Falha.semPermissao,
+      'GF006' => Falha.jaParticipa,
       _ when r.statusCode == 401 => Falha.sessaoExpirada,
       _ => Falha.desconhecida,
     };

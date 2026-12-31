@@ -11,6 +11,12 @@ enum Falha {
   sessaoExpirada,
   emUso,
   nomeRepetido,
+  limiteCarteiras,
+  precisaFamilia,
+  carteiraCheia,
+  conviteInvalido,
+  jaParticipa,
+  semPermissao,
   desconhecida,
 }
 

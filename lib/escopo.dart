@@ -82,6 +82,30 @@ String explicarErro(BuildContext context, Object erro) {
       'Já existe um item com esse nome.',
       'There is already an item with that name.',
     ),
+    Falha.limiteCarteiras => context.t(
+      'Seu plano não permite mais carteiras. No Gratuito é uma; no PRO, até 10.',
+      'Your plan does not allow more wallets. Free has one; PRO has up to 10.',
+    ),
+    Falha.precisaFamilia => context.t(
+      'Compartilhar a carteira faz parte do PRO Família.',
+      'Sharing a wallet is part of PRO Family.',
+    ),
+    Falha.carteiraCheia => context.t(
+      'Esta carteira já está com o máximo de pessoas.',
+      'This wallet already has the maximum number of people.',
+    ),
+    Falha.conviteInvalido => context.t(
+      'Código inválido, vencido ou já usado. Peça um novo convite.',
+      'Invalid, expired or already used code. Ask for a new invite.',
+    ),
+    Falha.jaParticipa => context.t(
+      'Você já participa desta carteira.',
+      'You are already in this wallet.',
+    ),
+    Falha.semPermissao => context.t(
+      'Você não tem permissão para fazer isso.',
+      'You do not have permission to do that.',
+    ),
     Falha.desconhecida => context.t(
       'Algo deu errado. Tente de novo.',
       'Something went wrong. Try again.',
@@ -93,4 +117,17 @@ void avisar(BuildContext context, String texto) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(texto)));
+}
+
+/// Quem tem o perfil Leitura vê tudo, mas não altera. Avisa e devolve falso.
+bool podeEditar(BuildContext context) {
+  if (context.repositorio.podeEditar) return true;
+  avisar(
+    context,
+    context.t(
+      'Nesta carteira, seu perfil é só de leitura.',
+      'In this wallet, your profile is view-only.',
+    ),
+  );
+  return false;
 }

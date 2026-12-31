@@ -18,6 +18,7 @@ class _TelaCategoriasState extends State<TelaCategorias> {
   Tipo _tipo = Tipo.despesa;
 
   Future<void> _excluir(Categoria c) async {
+    if (!podeEditar(context)) return;
     final confirmou = await confirmarExclusao(
       context,
       context.t('Excluir "${c.nome}"?', 'Delete "${c.nome}"?'),
@@ -88,13 +89,15 @@ class _TelaCategoriasState extends State<TelaCategorias> {
   );
 }
 
-Future<void> editarCategoria(BuildContext context, {required Tipo tipo, Categoria? categoria}) =>
-    showModalBottomSheet<void>(
+Future<void> editarCategoria(BuildContext context, {required Tipo tipo, Categoria? categoria}) async {
+  if (!podeEditar(context)) return;
+  await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => _FolhaCategoria(tipo: tipo, categoria: categoria),
     );
+}
 
 class _FolhaCategoria extends StatefulWidget {
   const _FolhaCategoria({required this.tipo, this.categoria});

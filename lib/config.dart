@@ -18,3 +18,9 @@ const origemConfiavel = String.fromEnvironment(
   'NEON_AUTH_ORIGIN',
   defaultValue: 'https://localhost',
 );
+
+/// Para onde vai o "Fale com o suporte". Vazio enquanto não houver um canal.
+const emailSuporte = String.fromEnvironment('EMAIL_SUPORTE');
+
+/// Página do Google Play onde a pessoa troca o cartão ou cancela.
+const assinaturasGooglePlay = 'https://play.google.com/store/account/subscriptions';

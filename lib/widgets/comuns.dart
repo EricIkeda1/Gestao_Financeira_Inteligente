@@ -464,3 +464,46 @@ class FolhaFormulario extends StatelessWidget {
     ),
   );
 }
+
+/// Aviso com um único botão.
+Future<void> informar(BuildContext context, String titulo, String texto) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: Text(titulo),
+    content: Text(texto),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(context.t('Entendi', 'Got it')),
+      ),
+    ],
+  ),
+);
+
+/// Pergunta antes de algo importante.
+Future<bool> confirmar(
+  BuildContext context, {
+  required String titulo,
+  required String texto,
+  required String acao,
+  String? voltar,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(titulo),
+        content: Text(texto),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(voltar ?? context.t('Voltar', 'Back')),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: context.cores.erro),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(acao),
+          ),
+        ],
+      ),
+    ) ??
+    false;

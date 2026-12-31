@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
+import 'package:gestao_financeira_inteligente/dados/pro.dart';
 import 'package:gestao_financeira_inteligente/telas/formulario.dart';
 import 'package:gestao_financeira_inteligente/telas/inicio.dart';
 import 'package:gestao_financeira_inteligente/telas/movimentos.dart';
@@ -241,7 +242,7 @@ void main() {
     await tester.tap(find.text('Planos e assinatura'));
     await tester.pumpAndSettle();
     expect(find.text('Seu plano hoje: Gratuito'), findsOneWidget);
-    expect(find.text('Em breve: recursos planejados'), findsOneWidget);
+    expect(find.text('Assinaturas em breve'), findsOneWidget);
 
     await tester.tap(find.text('Escolher plano PRO'));
     await tester.pumpAndSettle();
@@ -264,11 +265,18 @@ void main() {
     expect(find.text('${rs('143,04')} por ano'), findsOneWidget);
     await tester.tap(find.text('PRO Individual'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Forma de pagamento'), findsOneWidget);
+    expect(find.text('${rs('95,04')} por ano'), findsOneWidget);
+    await tester.tap(find.text('Pix'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Assinar agora'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('O PRO Individual ainda não está à venda'), findsOneWidget);
+    expect(find.textContaining('Nada foi cobrado'), findsOneWidget);
     await tester.tap(find.text('Entendi'));
     await tester.pumpAndSettle();
+    await tester.voltar();
     await tester.voltar();
 
     await tester.ensureVisible(find.text('Carteira compartilhada'));
@@ -278,8 +286,8 @@ void main() {
     expect(find.text('Participantes (1/5)'), findsOneWidget);
     await tester.tap(find.byTooltip('Convidar pessoa'));
     await tester.pumpAndSettle();
-    expect(find.text('Convites em breve'), findsOneWidget);
-    await tester.tap(find.text('Entendi'));
+    expect(find.text('Faz parte do PRO Família'), findsOneWidget);
+    await tester.tap(find.text('Voltar'));
     await tester.pumpAndSettle();
     await tester.voltar();
     await tester.voltar();
@@ -304,6 +312,123 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Digite a senha atual.'), findsOneWidget);
     expect(find.text('Use pelo menos 8 caracteres.'), findsOneWidget);
+  });
+
+  testWidgets('PRO Família: comemora uma vez, convida, muda permissão e cancela', (tester) async {
+    final repo = RepositorioFalso()..assinarFamilia();
+    repo.participantes = [
+      ...repo.participantes,
+      const Pessoa(id: 'u2', nome: 'Mãe', papel: Papel.editor, dono: false, voce: false),
+    ];
+    await abrirApp(tester, repositorio: repo);
+    expect(find.textContaining('Plano ativado com sucesso!'), findsOneWidget);
+    expect(find.text('Você agora é PRO Família.'), findsOneWidget);
+    await tester.tap(find.text('Começar a usar'));
+    await tester.pumpAndSettle();
+    repo.atualizar();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Plano ativado com sucesso!'), findsNothing);
+
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    Future<void> abrirOpcao(String nome) async {
+      await tester.scrollUntilVisible(find.text(nome), 200);
+      await tester.ensureVisible(find.text(nome));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(nome));
+      await tester.pumpAndSettle();
+    }
+
+    await abrirOpcao('Carteira compartilhada');
+    expect(find.text('Participantes (2/5)'), findsOneWidget);
+
+    await tester.tap(find.text('Mãe'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mudar permissão'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leitura'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+    expect(repo.participantes.last.papel, Papel.leitura);
+    expect(find.text('Leitura'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Convidar pessoa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Administrador'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gerar convite'));
+    await tester.pumpAndSettle();
+    expect(repo.papelDoConvite, Papel.admin);
+    expect(find.text('ABCD-1234-EF56'), findsOneWidget);
+    await tester.tap(find.text('Copiar convite'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copiado!'), findsOneWidget);
+    await tester.tap(find.text('Concluir'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Mãe'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remover da carteira'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Remover'));
+    await tester.pumpAndSettle();
+    expect(find.text('Participantes (1/5)'), findsOneWidget);
+    await tester.voltar();
+
+    await abrirOpcao('Gerenciar assinatura');
+    expect(find.text('Vale até 23/Dez/2025'), findsOneWidget);
+    await tester.tap(find.text('Histórico de cobranças'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nenhuma cobrança até agora.'), findsOneWidget);
+    await tester.voltar();
+    await tester.tap(find.text('Cancelar assinatura'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Cancelar assinatura'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancelada'), findsOneWidget);
+  });
+
+  testWidgets('Minhas carteiras: limite do Gratuito e convite só de leitura', (tester) async {
+    final repo = await abrirApp(tester);
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Minhas carteiras'), 200);
+    await tester.ensureVisible(find.text('Minhas carteiras'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Minhas carteiras'));
+    await tester.pumpAndSettle();
+    expect(find.text('Carteira principal'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Nova carteira'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Viagem');
+    await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Seu plano não permite mais carteiras'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 60));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Entrar com código'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'errado');
+    await tester.tap(find.text('Entrar na carteira'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Código inválido'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'ABCD');
+    await tester.tap(find.text('Entrar na carteira'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compartilhada com você • Leitura'), findsOneWidget);
+    await tester.voltar();
+    await tester.voltar();
+
+    expect(find.text('Casa da Mãe'), findsOneWidget);
+    await tester.tap(find.byTooltip('Adicionar'));
+    await tester.pumpAndSettle();
+    expect(find.text('O que você quer lançar?'), findsNothing);
+    expect(repo.podeEditar, isFalse);
   });
 
   testWidgets('Deletar conta exige confirmação e senha, e volta ao login', (tester) async {
@@ -388,6 +513,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Anual'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    await tester.voltar();
     await tester.voltar();
     await tester.ensureVisible(find.text('Carteira compartilhada'));
     await tester.pumpAndSettle();

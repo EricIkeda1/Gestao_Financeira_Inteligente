@@ -75,6 +75,25 @@ void main() {
       await foto('8_transferencias');
     });
 
+    testWidgets('capturas do PRO $modo', (tester) async {
+      final repo = RepositorioFalso()..assinarFamilia();
+      await abrirApp(tester, preferencias: {'tema': modo}, repositorio: repo);
+      await foto('11_plano_ativado');
+      await tester.tap(find.text('Gerenciar assinatura'));
+      await tester.pumpAndSettle();
+      await foto('12_minha_assinatura');
+      await tester.tap(find.byTooltip('Voltar').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mais'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Minhas carteiras'), 200);
+      await tester.pumpAndSettle();
+      await foto('13_opcoes_pro');
+      await tester.tap(find.text('Minhas carteiras'));
+      await tester.pumpAndSettle();
+      await foto('14_minhas_carteiras');
+    });
+
     testWidgets('captura do login $modo', (tester) async {
       await abrirApp(tester, preferencias: {'tema': modo}, logado: false);
       await foto('0_entrar');

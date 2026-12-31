@@ -78,12 +78,15 @@ class TelaTransferencias extends StatelessWidget {
         FilledButton.icon(
           onPressed: dados.contas.length < 2
               ? null
-              : () => showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  useSafeArea: true,
-                  builder: (_) => _FolhaTransferir(contas: dados.contas),
-                ),
+              : () {
+                  if (!podeEditar(context)) return;
+                  showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    builder: (_) => _FolhaTransferir(contas: dados.contas),
+                  );
+                },
           icon: const Icon(Icons.swap_horiz_rounded),
           label: Text(context.t('Transferir', 'Transfer')),
         ),
@@ -131,6 +134,7 @@ class TelaTransferencias extends StatelessWidget {
   }
 
   Future<void> _excluir(BuildContext context, Transferencia t) async {
+    if (!podeEditar(context)) return;
     final confirmou = await confirmarExclusao(
       context,
       context.t('Excluir transferência?', 'Delete transfer?'),
@@ -144,12 +148,15 @@ class TelaTransferencias extends StatelessWidget {
     }
   }
 
-  Future<void> _editarConta(BuildContext context, [Conta? conta]) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) => _FolhaConta(conta: conta),
-  );
+  Future<void> _editarConta(BuildContext context, [Conta? conta]) async {
+    if (!podeEditar(context)) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _FolhaConta(conta: conta),
+    );
+  }
 }
 
 class _FolhaConta extends StatefulWidget {
