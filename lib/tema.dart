@@ -35,25 +35,25 @@ class Cores extends ThemeExtension<Cores> {
     required this.destaqueSuave,
     required this.textoDestaque,
     required this.barraGrafico,
+    required this.vivo,
     required this.verdeTexto,
     required this.vermelhoTexto,
     required this.verde,
     required this.rosa,
     required this.faixaVerde,
     required this.faixaRosa,
-    required this.faixaDestaque,
     required this.erro,
   });
 
   factory Cores.de(Destaque d, Brightness brilho) {
     if (brilho == Brightness.dark) {
-      const fundo = Color(0xFF110B1E);
+      const fundo = Color(0xFF0D081A);
       final cor = d.noEscuro;
       Color mistura(double a) => Color.alphaBlend(cor.withValues(alpha: a), fundo);
       return Cores(
         escuro: true,
         fundo: fundo,
-        barra: const Color(0xFF211A33),
+        barra: const Color(0xFF171126),
         campo: const Color(0xFF211934),
         borda: const Color(0xFF55496E),
         linha: const Color(0xFF342A4A),
@@ -64,13 +64,13 @@ class Cores extends ThemeExtension<Cores> {
         destaqueSuave: mistura(.22),
         textoDestaque: cor,
         barraGrafico: cor,
-        verdeTexto: const Color(0xFFB6F542),
+        vivo: Color.lerp(d.noEscuro, d.noClaro, .35)!,
+        verdeTexto: const Color(0xFF8DF52F),
         vermelhoTexto: const Color(0xFFFF8FB4),
-        verde: const Color(0xFFB4F545),
+        verde: const Color(0xFF9DF53A),
         rosa: const Color(0xFFFB86AD),
         faixaVerde: Colors.transparent,
         faixaRosa: const Color(0xFF41233E),
-        faixaDestaque: Colors.transparent,
         erro: const Color(0xFFFF9BA8),
       );
     }
@@ -78,7 +78,7 @@ class Cores extends ThemeExtension<Cores> {
     Color mistura(double a) => Color.alphaBlend(cor.withValues(alpha: a), Colors.white);
     return Cores(
       escuro: false,
-      fundo: const Color(0xFFFCFAFF),
+      fundo: const Color(0xFFFAF6FF),
       barra: const Color(0xFFFFFFFF),
       campo: mistura(.07),
       borda: mistura(.28),
@@ -90,13 +90,13 @@ class Cores extends ThemeExtension<Cores> {
       destaqueSuave: mistura(.17),
       textoDestaque: cor,
       barraGrafico: Color.alphaBlend(Colors.white.withValues(alpha: .35), cor),
-      verdeTexto: const Color(0xFF0A7F08),
+      vivo: cor,
+      verdeTexto: const Color(0xFF0A7407),
       vermelhoTexto: const Color(0xFFC01F55),
       verde: const Color(0xFFAEF336),
       rosa: const Color(0xFFFE7EA9),
       faixaVerde: const Color(0xFFE9F6D3),
       faixaRosa: const Color(0xFFFEDDEA),
-      faixaDestaque: mistura(.17),
       erro: const Color(0xFFB3203B),
     );
   }
@@ -114,6 +114,9 @@ class Cores extends ThemeExtension<Cores> {
   final Color destaqueSuave;
   final Color textoDestaque;
   final Color barraGrafico;
+
+  /// Tom forte do destaque, para ícones brancos e linhas, nos dois modos.
+  final Color vivo;
   final Color verdeTexto;
   final Color vermelhoTexto;
 
@@ -124,7 +127,6 @@ class Cores extends ThemeExtension<Cores> {
 
   final Color faixaVerde;
   final Color faixaRosa;
-  final Color faixaDestaque;
   final Color erro;
 
   @override

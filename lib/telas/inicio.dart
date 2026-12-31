@@ -8,12 +8,13 @@ import '../dados/pro.dart';
 import '../escopo.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../widgets/linha_do_saldo.dart';
 import '../widgets/linha_movimento.dart';
-import 'formulario.dart';
 import 'minhas_carteiras.dart';
 
 typedef _Dados = ({
-  ResumoMes resumo,
+  /// Seis meses, até o escolhido.
+  List<ResumoMes> meses,
   List<Movimento> ultimos,
   ResumoMes mesAtual,
   DateTime? ultimoLancamento,
@@ -34,8 +35,8 @@ class TelaInicio extends StatelessWidget {
   Future<_Dados> _buscar(BuildContext context) async {
     final repo = context.repositorio;
     final atual = inicioDoMes(context.agora);
-    final (resumo, ultimos) = await (
-      repo.evolucao(mes, 1),
+    final (meses, ultimos) = await (
+      repo.evolucao(mes, 6),
       repo.movimentos(FiltroMovimentos(mes: mes), limite: 5),
     ).wait.onError<ParallelWaitError>((erro, _) => throw _primeiroErro(erro));
 
@@ -45,9 +46,9 @@ class TelaInicio extends StatelessWidget {
         ? ultimos
         : await repo.movimentos(const FiltroMovimentos(), limite: 1);
     return (
-      resumo: resumo.single,
+      meses: meses,
       ultimos: ultimos,
-      mesAtual: noMesAtual ? resumo.single : (await repo.evolucao(atual, 1)).single,
+      mesAtual: noMesAtual ? meses.last : (await repo.evolucao(atual, 1)).single,
       ultimoLancamento: recente.firstOrNull?.quando,
     );
   }
@@ -83,6 +84,7 @@ class TelaInicio extends StatelessWidget {
     final c = context.cores;
     final f = context.formatos;
     final p = context.preferencias;
+    final resumo = dados.meses.last;
     final avisos = calcularAvisos(
       mesAtual: dados.mesAtual,
       ultimoLancamento: dados.ultimoLancamento,
@@ -96,7 +98,7 @@ class TelaInicio extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Logotipo(tamanho: 44),
+            const Logotipo(tamanho: 48),
             const SizedBox(width: 12),
             Expanded(
               child: Text.rich(
@@ -120,7 +122,7 @@ class TelaInicio extends StatelessWidget {
                 backgroundColor: c.rosa,
                 textColor: Cores.sobreVivo,
                 label: Text('${avisos.length}'),
-                child: const Icon(Icons.notifications_none_rounded, size: 28),
+                child: const Icon(Icons.notifications_none_rounded, size: 30),
               ),
               onPressed: () => _mostrarAvisos(context, avisos),
             ),
@@ -131,7 +133,7 @@ class TelaInicio extends StatelessWidget {
           listenable: context.sessao,
           builder: (context, _) => Text(
             '${context.t('Olá', 'Hi')}, ${context.sessao.primeiroNome}! 👋',
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
           ),
         ),
         const SizedBox(height: 6),
@@ -140,7 +142,7 @@ class TelaInicio extends StatelessWidget {
             'Acompanhe suas finanças e mantenha o controle do seu dinheiro.',
             'Track your finances and stay in control of your money.',
           ),
-          style: TextStyle(color: c.textoSuave, height: 1.35),
+          style: TextStyle(fontSize: 15, color: c.textoSuave, height: 1.35),
         ),
         if (context.repositorio.carteiras.length > 1) ...[
           const SizedBox(height: 12),
@@ -148,72 +150,40 @@ class TelaInicio extends StatelessWidget {
         ],
         const SizedBox(height: 16),
         SeletorDeMes(mes: mes, aoMudar: aoMudarMes),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
+        _Saldo(meses: dados.meses),
+        const SizedBox(height: 6),
         _LinhaResumo(
           icone: Icons.arrow_upward_rounded,
-          corIcone: c.verde,
-          faixa: c.faixaVerde,
+          cor: c.escuro ? c.verdeTexto : const Color(0xFF43AD0B),
           nome: context.t('Receitas', 'Income'),
-          valor: f.dinheiro(dados.resumo.receitas),
+          valor: f.dinheiro(resumo.receitas),
         ),
+        const Divider(indent: 46),
         _LinhaResumo(
           icone: Icons.arrow_downward_rounded,
-          corIcone: c.rosa,
-          faixa: c.escuro ? Colors.transparent : c.faixaRosa,
+          cor: c.escuro ? c.rosa : const Color(0xFFEE4583),
           nome: context.t('Despesas', 'Expenses'),
-          valor: f.dinheiro(dados.resumo.despesas),
+          valor: f.dinheiro(resumo.despesas),
         ),
-        if (c.escuro) const Divider(indent: 8, endIndent: 8),
-        _LinhaResumo(
-          icone: Icons.drag_handle_rounded,
-          corIcone: c.escuro ? c.destaque : Color.lerp(c.destaque, Colors.white, .55)!,
-          faixa: c.faixaDestaque,
-          nome: context.t('Saldo atual', 'Balance'),
-          valor: f.dinheiro(dados.resumo.saldo),
-          corValor: dados.resumo.saldo < 0 ? c.vermelhoTexto : c.verdeTexto,
-        ),
-        const SizedBox(height: 18),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Atalho(
-              icone: Icons.add_rounded,
-              cor: c.verde,
-              nome: context.t('Receita', 'Income'),
-              aoTocar: () => abrirFormulario(context, Tipo.receita),
-            ),
-            _Atalho(
-              icone: Icons.remove_rounded,
-              cor: c.rosa,
-              nome: context.t('Despesa', 'Expense'),
-              aoTocar: () => abrirFormulario(context, Tipo.despesa),
-            ),
-            _Atalho(
-              icone: Icons.format_list_bulleted_rounded,
-              nome: context.t('Movimentos', 'Entries'),
-              aoTocar: () => aoAbrirAba(1),
-            ),
-            _Atalho(
-              icone: Icons.bar_chart_rounded,
-              nome: context.t('Relatórios', 'Reports'),
-              aoTocar: () => aoAbrirAba(2),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
               child: Text(
                 context.t('Últimos movimentos', 'Latest entries'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
             ),
             TextButton(
               onPressed: () => aoAbrirAba(1),
               child: Text(
                 context.t('Ver todos', 'See all'),
-                style: TextStyle(fontWeight: FontWeight.w600, color: c.textoDestaque),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: c.textoDestaque,
+                ),
               ),
             ),
           ],
@@ -227,7 +197,7 @@ class TelaInicio extends StatelessWidget {
             ),
           )
         else
-          for (final m in dados.ultimos) LinhaMovimento(movimento: m, mostrarDia: true),
+          for (final m in dados.ultimos) LinhaMovimento(movimento: m, resumida: true),
       ],
     );
   }
@@ -358,39 +328,137 @@ class _CarteiraAberta extends StatelessWidget {
   }
 }
 
+/// Saldo do mês, quanto mudou desde o mês anterior e a curva dos últimos meses.
+class _Saldo extends StatelessWidget {
+  const _Saldo({required this.meses});
+  final List<ResumoMes> meses;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    final f = context.formatos;
+    final atual = meses.last;
+    final anterior = meses[meses.length - 2];
+    final variacao = f.variacao(anterior.saldo, atual.saldo);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: MergeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.t('Saldo atual', 'Balance'),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        f.dinheiro(atual.saldo),
+                        style: TextStyle(
+                          fontSize: 34,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color: atual.saldo < 0 ? c.vermelhoTexto : c.verdeTexto,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (variacao != null) ...[
+              const SizedBox(width: 10),
+              _Variacao(
+                texto: variacao,
+                subiu: atual.saldo >= anterior.saldo,
+                mesAnterior: f.mesAno(anterior.mes).toLowerCase(),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 4),
+        LinhaDoSaldo(meses: meses),
+      ],
+    );
+  }
+}
+
+/// "↑ +12,4%". Tocar explica com qual mês está comparando.
+class _Variacao extends StatelessWidget {
+  const _Variacao({required this.texto, required this.subiu, required this.mesAnterior});
+  final String texto;
+  final bool subiu;
+  final String mesAnterior;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    final cor = subiu ? c.verdeTexto : c.vermelhoTexto;
+    return Tooltip(
+      message: context.t(
+        'Saldo comparado com $mesAnterior',
+        'Balance compared with $mesAnterior',
+      ),
+      triggerMode: TooltipTriggerMode.tap,
+      child: Container(
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: ShapeDecoration(
+          color: c.escuro
+              ? Color.alphaBlend(cor.withValues(alpha: .22), c.fundo)
+              : subiu
+              ? const Color(0xFFD8F4C0)
+              : c.faixaRosa,
+          shape: const StadiumBorder(),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              subiu ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+              size: 16,
+              color: cor,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              texto,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cor),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _LinhaResumo extends StatelessWidget {
   const _LinhaResumo({
     required this.icone,
-    required this.corIcone,
-    required this.faixa,
+    required this.cor,
     required this.nome,
     required this.valor,
-    this.corValor,
   });
 
   final IconData icone;
-  final Color corIcone;
-  final Color faixa;
+  final Color cor;
   final String nome;
   final String valor;
-  final Color? corValor;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.symmetric(vertical: 3),
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-    decoration: BoxDecoration(color: faixa, borderRadius: BorderRadius.circular(10)),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 11),
     child: MergeSemantics(
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 13,
-            backgroundColor: corIcone,
-            foregroundColor: Cores.sobreVivo,
-            child: Icon(icone, size: 18),
-          ),
-          const SizedBox(width: 12),
-          Text(nome, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+          SizedBox(width: 46, child: Center(child: Icon(icone, size: 27, color: cor))),
+          Text(nome, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(width: 8),
           Expanded(
             child: FittedBox(
@@ -398,7 +466,7 @@ class _LinhaResumo extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: Text(
                 valor,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: corValor),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -406,51 +474,4 @@ class _LinhaResumo extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _Atalho extends StatelessWidget {
-  const _Atalho({required this.icone, required this.nome, required this.aoTocar, this.cor});
-
-  final IconData icone;
-  final String nome;
-  final VoidCallback aoTocar;
-  final Color? cor;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.cores;
-    final fundo = cor ?? (c.escuro ? c.destaque : Color.lerp(c.destaque, Colors.white, .68)!);
-    return Expanded(
-      child: Semantics(
-        button: true,
-        label: nome,
-        excludeSemantics: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: aoTocar,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(color: fundo, borderRadius: BorderRadius.circular(16)),
-                  child: Icon(icone, size: 28, color: Cores.sobreVivo),
-                ),
-                const SizedBox(height: 8),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    nome,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

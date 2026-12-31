@@ -21,6 +21,11 @@ void main() {
     expect(find.text(rs('7.495,00')), findsOneWidget);
     expect(find.text(rs('1.080,00')), findsOneWidget);
     expect(find.text(rs('6.415,00')), findsOneWidget);
+    expect(find.text('+55,7%'), findsOneWidget);
+    await tester.tap(find.text('+55,7%'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Saldo comparado com outubro 2025'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 2));
     await tester.tap(find.byTooltip('Mês anterior'));
     await tester.pumpAndSettle();
     expect(find.text('Outubro 2025'), findsOneWidget);

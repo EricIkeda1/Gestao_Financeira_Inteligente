@@ -8,12 +8,13 @@ import 'icone_categoria.dart';
 
 /// Um lançamento na lista. Tocar abre a edição.
 class LinhaMovimento extends StatelessWidget {
-  const LinhaMovimento({super.key, required this.movimento, this.mostrarDia = false});
+  const LinhaMovimento({super.key, required this.movimento, this.resumida = false});
 
   final Movimento movimento;
 
-  /// Mostra "23 nov, 12:29" em vez de só a hora.
-  final bool mostrarDia;
+  /// Na tela Início: seta de entrada ou saída no lugar do ícone da categoria,
+  /// e o dia junto da hora ("23 nov, 12:29").
+  final bool resumida;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +32,7 @@ class LinhaMovimento extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
           child: Row(
             children: [
-              IconeCategoria.de(categoria),
+              if (resumida) _Seta(tipo: movimento.tipo) else IconeCategoria.de(categoria),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -69,7 +70,7 @@ class LinhaMovimento extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    mostrarDia ? f.diaEHora(movimento.quando) : f.hora(movimento.quando),
+                    resumida ? f.diaEHora(movimento.quando) : f.hora(movimento.quando),
                     style: suave,
                   ),
                 ],
@@ -77,6 +78,31 @@ class LinhaMovimento extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Seta extends StatelessWidget {
+  const _Seta({required this.tipo});
+  final Tipo tipo;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    final entrada = tipo == Tipo.receita;
+    final cor = entrada ? c.verdeTexto : c.vermelhoTexto;
+    return CircleAvatar(
+      radius: 23,
+      backgroundColor: c.escuro
+          ? Color.alphaBlend(cor.withValues(alpha: .2), c.fundo)
+          : entrada
+          ? c.faixaVerde
+          : c.faixaRosa,
+      child: Icon(
+        entrada ? Icons.north_east_rounded : Icons.south_east_rounded,
+        size: 26,
+        color: cor,
       ),
     );
   }

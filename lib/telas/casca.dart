@@ -177,106 +177,121 @@ class _BarraInferior extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.cores;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.barra,
-        border: Border(top: BorderSide(color: c.linha)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Align(
-          // Sem isto, o Align cresceria até ocupar a tela inteira.
-          heightFactor: 1,
-          child: Container(
-            height: 72,
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Row(
-              children: [
-                _item(context, 0, Icons.home_outlined, context.t('Início', 'Home')),
-                _item(
-                  context,
-                  1,
-                  Icons.format_list_bulleted_rounded,
-                  context.t('Movimentos', 'Entries'),
-                ),
-                Expanded(
-                  child: Center(
-                    child: Tooltip(
-                      message: context.t('Adicionar', 'Add'),
-                      child: Material(
-                        color: c.destaque,
-                        shape: const CircleBorder(),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: aoAdicionar,
-                          child: SizedBox.square(
-                            dimension: 52,
-                            child: Icon(Icons.add_rounded, size: 28, color: c.sobreDestaque),
+    // O botão + passa um pouco do topo da barra. A sobra faz parte do widget,
+    // para o toque funcionar no círculo inteiro.
+    const sobra = 10.0;
+    return Stack(
+      children: [
+        Positioned.fill(
+          top: sobra,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.barra,
+              border: Border(top: BorderSide(color: c.linha)),
+            ),
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Align(
+            // Sem isto, o Align cresceria até ocupar a tela inteira.
+            heightFactor: 1,
+            child: Container(
+              height: 74 + sobra,
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _item(context, 0, Icons.home_outlined, context.t('Início', 'Home')),
+                  _item(
+                    context,
+                    1,
+                    Icons.format_list_bulleted_rounded,
+                    context.t('Movimentos', 'Entries'),
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Tooltip(
+                        message: context.t('Adicionar', 'Add'),
+                        child: Material(
+                          color: c.vivo,
+                          shape: const CircleBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: aoAdicionar,
+                            child: const SizedBox.square(
+                              dimension: 62,
+                              child: Icon(Icons.add_rounded, size: 34, color: Colors.white),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                _item(context, 2, Icons.bar_chart_rounded, context.t('Relatórios', 'Reports')),
-                _item(context, null, Icons.more_horiz_rounded, context.t('Mais', 'More')),
-              ],
+                  _item(context, 2, Icons.bar_chart_rounded, context.t('Relatórios', 'Reports')),
+                  _item(context, null, Icons.more_horiz_rounded, context.t('Mais', 'More')),
+                ],
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
   Widget _item(BuildContext context, int? indice, IconData icone, String nome) {
     final c = context.cores;
     final ativo = indice == aba;
-    final fundo = c.escuro ? c.destaque : c.destaqueSuave;
-    final cor = !ativo
-        ? c.texto
-        : c.escuro
-        ? c.sobreDestaque
-        : c.destaque;
+    final fundo = c.destaqueSuave;
+    final cor = ativo ? c.textoDestaque : c.texto;
     return Expanded(
-      child: Semantics(
-        button: true,
-        selected: ativo,
-        label: nome,
-        excludeSemantics: true,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
-          child: TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: !ativo ? fundo.withValues(alpha: 0) : fundo),
-            duration: duracaoPara(context),
-            builder: (context, cor, conteudo) => Material(
-              color: cor,
-              borderRadius: BorderRadius.circular(14),
-              clipBehavior: Clip.antiAlias,
-              child: conteudo,
-            ),
-            child: InkWell(
-              onTap: indice == null ? aoAbrirMais : () => aoEscolher(indice),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icone, color: cor, size: 24),
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        nome,
-                        textScaler: TextScaler.noScaling,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: cor,
-                          fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
+      child: SizedBox(
+        height: 74,
+        child: Semantics(
+          button: true,
+          selected: ativo,
+          label: nome,
+          excludeSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+            child: TweenAnimationBuilder<Color?>(
+              tween: ColorTween(end: !ativo ? fundo.withValues(alpha: 0) : fundo),
+              duration: duracaoPara(context),
+              builder: (context, cor, conteudo) => Material(
+                color: cor,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: conteudo,
+              ),
+              child: InkWell(
+                onTap: indice == null ? aoAbrirMais : () => aoEscolher(indice),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      ativo && indice == 0 ? Icons.home_rounded : icone,
+                      color: cor,
+                      size: 26,
+                    ),
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          nome,
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: cor,
+                            fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

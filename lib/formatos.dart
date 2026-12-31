@@ -94,5 +94,13 @@ class Formatos {
     return '${_portugues ? texto.replaceAll('.', ',') : texto}%';
   }
 
+  /// Quanto mudou de um mês para o outro: "+12,4%". Sem base, não há conta.
+  String? variacao(int antes, int depois) {
+    if (antes == 0) return null;
+    final valor = (depois - antes) * 100 / antes.abs();
+    final texto = valor.abs().toStringAsFixed(valor.abs() < 100 ? 1 : 0);
+    return '${valor < 0 ? '-' : '+'}${_portugues ? texto.replaceAll('.', ',') : texto}%';
+  }
+
   static String _maiuscula(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }

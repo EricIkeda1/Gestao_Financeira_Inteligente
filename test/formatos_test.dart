@@ -52,6 +52,13 @@ void main() {
     expect(_pt.porcentagem(0, 0), '0,0%');
   });
 
+  test('variação entre meses', () {
+    expect(_pt.variacao(570730, 641500), '+12,4%');
+    expect(_pt.variacao(100000, 50000), '-50,0%');
+    expect(_pt.variacao(-50000, 50000), '+200%', reason: 'saiu do negativo: melhorou');
+    expect(_pt.variacao(0, 50000), isNull);
+  });
+
   test('centavos vão e voltam sem erro de arredondamento', () {
     for (final (texto, centavos) in [
       ('0.29', 29),

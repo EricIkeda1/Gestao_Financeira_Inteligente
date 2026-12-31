@@ -239,8 +239,8 @@ class SeletorDeMes extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.cores;
     final capsula = Material(
-      color: c.destaqueSuave,
-      shape: StadiumBorder(side: BorderSide(color: c.escuro ? c.borda : Colors.transparent)),
+      color: c.barra,
+      shape: StadiumBorder(side: BorderSide(color: c.linha)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () async {
@@ -273,13 +273,17 @@ class SeletorDeMes extends StatelessWidget {
     return Row(
       children: [
         IconButton(
-          icon: const Icon(Icons.chevron_left_rounded),
+          icon: const Icon(Icons.chevron_left_rounded, size: 30),
           tooltip: context.t('Mês anterior', 'Previous month'),
           onPressed: () => aoMudar(somarMeses(mes, -1)),
         ),
-        Expanded(child: capsula),
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240), child: capsula),
+          ),
+        ),
         IconButton(
-          icon: const Icon(Icons.chevron_right_rounded),
+          icon: const Icon(Icons.chevron_right_rounded, size: 30),
           tooltip: context.t('Próximo mês', 'Next month'),
           onPressed: () => aoMudar(somarMeses(mes, 1)),
         ),
