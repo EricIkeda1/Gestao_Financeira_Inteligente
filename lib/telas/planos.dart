@@ -9,11 +9,14 @@ import '../tema.dart';
 import '../widgets/comuns.dart';
 import '../widgets/coroa.dart';
 import '../widgets/itens_opcoes.dart';
+import 'analise.dart';
+import 'automaticas.dart';
 import 'carteira_compartilhada.dart';
 import 'escolher_plano.dart';
 import 'exportar.dart';
+import 'metas.dart';
 
-/// Apresenta o PRO e diz o que já funciona e o que ainda vem.
+/// Apresenta o PRO; tocar em um recurso abre ele.
 class TelaPlanos extends StatelessWidget {
   const TelaPlanos({super.key});
 
@@ -130,13 +133,13 @@ class TelaPlanos extends StatelessWidget {
                       aoTocar: () => _abrir(context, const TelaExportar()),
                     ),
                     _Recurso(
-                      icone: Icons.bar_chart_rounded,
+                      icone: Icons.query_stats_rounded,
                       nome: context.t('Relatórios avançados', 'Advanced reports'),
                       texto: context.t(
                         'Análises detalhadas por categoria.',
                         'Detailed analysis by category.',
                       ),
-                      emBreve: true,
+                      aoTocar: () => _abrir(context, const TelaAnalise()),
                     ),
                     _Recurso(
                       icone: Icons.event_repeat_outlined,
@@ -145,7 +148,7 @@ class TelaPlanos extends StatelessWidget {
                         'Receitas e despesas recorrentes.',
                         'Recurring income and expenses.',
                       ),
-                      emBreve: true,
+                      aoTocar: () => _abrir(context, const TelaAutomaticas()),
                     ),
                     _Recurso(
                       icone: Icons.flag_outlined,
@@ -154,7 +157,7 @@ class TelaPlanos extends StatelessWidget {
                         'Planeje e conquiste seus objetivos.',
                         'Plan and reach your goals.',
                       ),
-                      emBreve: true,
+                      aoTocar: () => _abrir(context, const TelaMetas()),
                       ultimo: true,
                     ),
                   ],
@@ -270,7 +273,6 @@ class _Recurso extends StatelessWidget {
     required this.texto,
     this.emDestaque = false,
     this.ultimo = false,
-    this.emBreve = false,
     this.aoTocar,
   });
 
@@ -279,9 +281,6 @@ class _Recurso extends StatelessWidget {
   final String texto;
   final bool emDestaque;
   final bool ultimo;
-
-  /// Anunciado, mas ainda não existe no app.
-  final bool emBreve;
   final VoidCallback? aoTocar;
 
   @override
@@ -318,10 +317,6 @@ class _Recurso extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (emBreve) ...[
-                      const SizedBox(width: 8),
-                      Selo(context.t('Em breve', 'Soon'), discreto: true),
-                    ],
                     if (aoTocar != null) Icon(Icons.chevron_right_rounded, color: c.texto),
                   ],
                 ),

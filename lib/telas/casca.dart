@@ -58,10 +58,10 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_repositorio != null) return;
-    final repositorio = context.repositorio..addListener(_comemorarPlano);
+    final repositorio = context.repositorio..addListener(_aoMudar);
     _repositorio = repositorio;
     // Se falhar, a própria tela Início mostra o erro.
-    repositorio.preparar().then((_) => _comemorarPlano(), onError: (_) {});
+    repositorio.preparar().then((_) => _aoMudar(), onError: (_) {});
     _verCompartilhado();
     _procurarAtualizacao();
     _verNotificacao();
@@ -70,7 +70,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _repositorio?.removeListener(_comemorarPlano);
+    _repositorio?.removeListener(_aoMudar);
     super.dispose();
   }
 
@@ -120,6 +120,27 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _procurarAtualizacao();
     if (saiu == null || DateTime.now().difference(saiu).inSeconds < 5) return;
     _sincronizar();
+  }
+
+  void _aoMudar() {
+    _comemorarPlano();
+    _contarLancadas();
+  }
+
+  /// Avisa que as operações automáticas do dia entraram.
+  void _contarLancadas() {
+    final quantas = _repositorio?.lancadasAgora ?? 0;
+    if (!mounted || quantas == 0) return;
+    _repositorio?.lancadasAgora = 0;
+    avisar(
+      context,
+      quantas == 1
+          ? context.t('1 operação automática foi lançada.', '1 automatic entry was added.')
+          : context.t(
+              '$quantas operações automáticas foram lançadas.',
+              '$quantas automatic entries were added.',
+            ),
+    );
   }
 
   /// Mostra a tela de "plano ativado" uma vez para cada assinatura nova.

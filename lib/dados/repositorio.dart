@@ -9,6 +9,7 @@ import '../exportacao/dados.dart';
 import 'erros.dart';
 import 'modelos.dart';
 import 'pro.dart';
+import 'recursos_pro.dart';
 import 'sessao.dart';
 
 /// Tudo o que as telas precisam ler e gravar. Avisa quem escuta sempre que os
@@ -73,10 +74,46 @@ abstract class Repositorio extends ChangeNotifier {
   bool get podeEditar => carteira?.papel.podeEditar ?? true;
 
   /// Vale o plano do dono; um convidado só entra se o dono tiver o PRO Família.
-  bool get podeExportar => assinatura != null || !(carteira?.dono ?? true);
+  bool get temPro => assinatura != null || !(carteira?.dono ?? true);
 
   /// Tudo da carteira aberta, para virar um arquivo.
   Future<DadosExportados> exportar();
+
+  // Só em carteira com plano PRO; o banco recusa nas outras.
+
+  /// Compara cada categoria com o período anterior de mesmo tamanho.
+  Future<AnaliseDeCategorias> analisarCategorias(
+    DateTime mes,
+    Tipo tipo, {
+    int meses = 1,
+    required DateTime hoje,
+  });
+  Future<DetalheDaCategoria> analisarCategoria(
+    String? id,
+    Tipo tipo,
+    DateTime mes, {
+    int meses = 1,
+  });
+
+  Future<List<Automatica>> automaticas();
+  Future<void> salvarAutomatica(Automatica a);
+  Future<void> pausarAutomatica(String id, {required bool pausada});
+  Future<void> excluirAutomatica(String id);
+
+  /// Quantos lançamentos automáticos acabaram de entrar e ainda não foram
+  /// contados para a pessoa.
+  int lancadasAgora = 0;
+
+  Future<List<Meta>> metas();
+  Future<void> salvarMeta(Meta m);
+  Future<void> excluirMeta(String id);
+
+  /// Do mais novo para o mais antigo.
+  Future<List<ValorDaMeta>> valoresDaMeta(String id);
+
+  /// Um valor negativo retira.
+  Future<void> guardarNaMeta(String id, int centavos, DateTime data);
+  Future<void> excluirValorDaMeta(String id);
 
   List<Plano> get planos;
   Plano? plano(String id) {
@@ -216,6 +253,24 @@ class RepositorioNeon extends Repositorio {
     _contaPrincipal = corpo['conta_principal'] as String;
     _carteiraId = corpo['atual'] as String;
     aoTrocarCarteira?.call(_carteiraId!);
+    final proxima = corpo['proxima_automatica'] as String?;
+    if (proxima != null && proxima.compareTo(dataIso(DateTime.now())) <= 0) {
+      await _lancarAutomaticas();
+    }
+  }
+
+  /// O que venceu vira lançamento. Se falhar, fica para a próxima abertura.
+  Future<void> _lancarAutomaticas() async {
+    try {
+      final resposta = await _chamar(
+        'POST',
+        '/rpc/lancar_automaticas',
+        corpo: {'p_carteira': _carteiraId, 'p_hoje': dataIso(DateTime.now())},
+      );
+      lancadasAgora += jsonDecode(resposta.body) as int;
+    } catch (erro) {
+      debugPrint('Automáticas não lançadas: $erro');
+    }
   }
 
   @override
@@ -535,6 +590,142 @@ class RepositorioNeon extends Repositorio {
     return DadosExportados.deJson(
       jsonDecode(utf8.decode(resposta.bodyBytes)) as Map<String, dynamic>,
     );
+  }
+
+  @override
+  Future<AnaliseDeCategorias> analisarCategorias(
+    DateTime mes,
+    Tipo tipo, {
+    int meses = 1,
+    required DateTime hoje,
+  }) async {
+    await _pronto();
+    return AnaliseDeCategorias.deJson(
+      await _objeto('analise_categorias', {
+        'p_carteira': _carteiraId,
+        'p_tipo': tipo.name,
+        'p_mes': dataIso(mes),
+        'p_meses': meses,
+        'p_hoje': dataIso(hoje),
+      }),
+    );
+  }
+
+  @override
+  Future<DetalheDaCategoria> analisarCategoria(
+    String? id,
+    Tipo tipo,
+    DateTime mes, {
+    int meses = 1,
+  }) async {
+    await _pronto();
+    return DetalheDaCategoria.deJson(
+      await _objeto('analise_categoria', {
+        'p_carteira': _carteiraId,
+        'p_categoria': id,
+        'p_tipo': tipo.name,
+        'p_mes': dataIso(mes),
+        'p_meses': meses,
+      }),
+    );
+  }
+
+  @override
+  Future<List<Automatica>> automaticas() async {
+    await _pronto();
+    final linhas = await _lista('/automaticas_com_data', {
+      'select': 'id,tipo,valor,descricao,categoria_id,frequencia,inicio,vezes,feitas,pausada,proxima',
+      'carteira_id': _filtroDaCarteira,
+      'order': 'pausada.asc,proxima.asc,id.asc',
+    });
+    return [for (final l in linhas) Automatica.deJson(l)];
+  }
+
+  @override
+  Future<void> salvarAutomatica(Automatica a) async {
+    await _pronto();
+    if (a.id == null) {
+      await _chamar('POST', '/automaticas', corpo: {
+        ...a.paraJson(),
+        'tipo': a.tipo.name,
+        'carteira_id': _carteiraId,
+      });
+    } else {
+      await _chamar('PATCH', '/automaticas', consulta: {'id': 'eq.${a.id}'}, corpo: a.paraJson());
+    }
+    // Se for para hoje, já entra na carteira.
+    await recarregar();
+  }
+
+  @override
+  Future<void> pausarAutomatica(String id, {required bool pausada}) async {
+    await _chamar(
+      'PATCH',
+      '/automaticas',
+      consulta: {'id': 'eq.$id'},
+      corpo: {'pausada': pausada},
+    );
+    await recarregar();
+  }
+
+  @override
+  Future<void> excluirAutomatica(String id) => _excluir('/automaticas', id);
+
+  @override
+  Future<List<Meta>> metas() async {
+    await _pronto();
+    final linhas = await _lista('/metas_com_total', {
+      'select': 'id,nome,icone,alvo,prazo,guardado',
+      'carteira_id': _filtroDaCarteira,
+      'order': 'prazo.asc,id.asc',
+    });
+    return [for (final l in linhas) Meta.deJson(l)];
+  }
+
+  @override
+  Future<void> salvarMeta(Meta m) async {
+    await _pronto();
+    if (m.id == null) {
+      await _chamar('POST', '/metas', corpo: {...m.paraJson(), 'carteira_id': _carteiraId});
+    } else {
+      await _chamar('PATCH', '/metas', consulta: {'id': 'eq.${m.id}'}, corpo: m.paraJson());
+    }
+    notifyListeners();
+  }
+
+  @override
+  Future<void> excluirMeta(String id) => _excluir('/metas', id);
+
+  @override
+  Future<List<ValorDaMeta>> valoresDaMeta(String id) async {
+    await _pronto();
+    final linhas = await _lista('/metas_valores', {
+      'select': 'id,valor,data',
+      'meta_id': 'eq.$id',
+      'order': 'data.desc,id.desc',
+      'limit': '200',
+    });
+    return [for (final l in linhas) ValorDaMeta.deJson(l)];
+  }
+
+  @override
+  Future<void> guardarNaMeta(String id, int centavos, DateTime data) async {
+    await _pronto();
+    await _chamar('POST', '/metas_valores', corpo: {
+      'meta_id': id,
+      'carteira_id': _carteiraId,
+      'valor': decimalDe(centavos),
+      'data': dataIso(data),
+    });
+    notifyListeners();
+  }
+
+  @override
+  Future<void> excluirValorDaMeta(String id) => _excluir('/metas_valores', id);
+
+  Future<Map<String, dynamic>> _objeto(String funcao, Map<String, Object?> argumentos) async {
+    final resposta = await _chamar('POST', '/rpc/$funcao', corpo: argumentos);
+    return jsonDecode(utf8.decode(resposta.bodyBytes)) as Map<String, dynamic>;
   }
 
   @override

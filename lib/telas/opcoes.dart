@@ -8,11 +8,14 @@ import '../tema.dart';
 import '../widgets/comuns.dart';
 import '../widgets/coroa.dart';
 import '../widgets/itens_opcoes.dart';
+import 'analise.dart';
 import 'atualizacao.dart';
+import 'automaticas.dart';
 import 'carteira_compartilhada.dart';
 import 'categorias.dart';
 import 'exportar.dart';
 import 'importar.dart';
+import 'metas.dart';
 import 'minha_assinatura.dart';
 import 'minha_conta.dart';
 import 'minhas_carteiras.dart';
@@ -207,16 +210,42 @@ class TelaOpcoes extends StatelessWidget {
       aoTocar: () => _abrir(context, const TelaMinhasCarteiras()),
       ultimo: true,
     );
-    final exportar = ItemOpcao(
-      icone: Icons.ios_share_rounded,
-      nome: context.t('Exportar dados', 'Export data'),
-      detalhe: context.t(
-        'Excel ou SQLite, para o Drive, e-mail ou WhatsApp.',
-        'Excel or SQLite, to Drive, email or WhatsApp.',
-      ),
-      selo: repositorio.podeExportar ? null : const Selo('PRO'),
-      aoTocar: () => _abrir(context, const TelaExportar()),
+    ItemOpcao recurso(IconData icone, String nome, String detalhe, Widget tela) => ItemOpcao(
+      icone: icone,
+      nome: nome,
+      detalhe: detalhe,
+      selo: repositorio.temPro ? null : const Selo('PRO'),
+      aoTocar: () => _abrir(context, tela),
     );
+    final recursos = [
+      recurso(
+        Icons.query_stats_rounded,
+        context.t('Relatórios avançados', 'Advanced reports'),
+        context.t('O que subiu e o que caiu por categoria.', 'What went up and down by category.'),
+        const TelaAnalise(),
+      ),
+      recurso(
+        Icons.event_repeat_outlined,
+        context.t('Operações automáticas', 'Automatic entries'),
+        context.t('Receitas e despesas que se repetem.', 'Income and expenses that repeat.'),
+        const TelaAutomaticas(),
+      ),
+      recurso(
+        Icons.flag_outlined,
+        context.t('Metas e objetivos', 'Goals'),
+        context.t('Planeje e conquiste seus objetivos.', 'Plan and reach your goals.'),
+        const TelaMetas(),
+      ),
+      recurso(
+        Icons.ios_share_rounded,
+        context.t('Exportar dados', 'Export data'),
+        context.t(
+          'Excel ou SQLite, para o Drive, e-mail ou WhatsApp.',
+          'Excel or SQLite, to Drive, email or WhatsApp.',
+        ),
+        const TelaExportar(),
+      ),
+    ];
     if (assinatura == null) {
       return [
         SecaoOpcoes(context.t('Assinatura', 'Subscription')),
@@ -231,7 +260,7 @@ class TelaOpcoes extends StatelessWidget {
           selo: const Selo('PRO'),
           aoTocar: () => _abrir(context, const TelaPlanos()),
         ),
-        exportar,
+        ...recursos,
         carteiras,
       ];
     }
@@ -260,7 +289,7 @@ class TelaOpcoes extends StatelessWidget {
               ),
         aoTocar: () => _abrir(context, const TelaCarteiraCompartilhada()),
       ),
-      exportar,
+      ...recursos,
       carteiras,
     ];
   }

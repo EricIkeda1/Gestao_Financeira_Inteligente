@@ -333,6 +333,133 @@ void main() {
       }
     });
 
+    test('operações automáticas: lança o que venceu ao abrir, e só então', () async {
+      for (final (proxima, esperado) in [('2020-01-05', 2), ('2099-01-05', 0), (null, 0)]) {
+        final (repo, pedidos) = await criar(
+          (r) => switch (r.url.path) {
+            '/rest/v1/rpc/abrir_app' => _json({
+              ...abertura(jsonDecode(r.body) as Map),
+              'proxima_automatica': proxima,
+            }),
+            '/rest/v1/rpc/lancar_automaticas' => _json(2),
+            _ => null,
+          },
+        );
+        await repo.preparar();
+        expect(repo.lancadasAgora, esperado);
+        final envios = pedidos.where((p) => p.url.path.endsWith('lancar_automaticas'));
+        expect(envios, hasLength(esperado == 0 ? 0 : 1));
+      }
+      // Sem conseguir lançar, o app abre do mesmo jeito.
+      final (repo, _) = await criar(
+        (r) => switch (r.url.path) {
+          '/rest/v1/rpc/abrir_app' => _json({
+            ...abertura(jsonDecode(r.body) as Map),
+            'proxima_automatica': '2020-01-05',
+          }),
+          '/rest/v1/rpc/lancar_automaticas' => _json({'code': 'GF007'}, 400),
+          _ => null,
+        },
+      );
+      await repo.preparar();
+      expect(repo.lancadasAgora, 0);
+      expect(repo.carteira, isNotNull);
+    });
+
+    test('análises, metas e automáticas conversam com o banco', () async {
+      final (repo, pedidos) = await criar(
+        (r) => switch ((r.method, r.url.path)) {
+          ('POST', '/rest/v1/rpc/analise_categorias') => _json({
+            'parcial': true,
+            'categorias': [
+              {
+                'id': null,
+                'nome': 'Sem categoria',
+                'icone': 'etiqueta',
+                'total': 30,
+                'ate_hoje': 20.5,
+                'anterior': 10,
+                'quantidade': 2,
+              },
+            ],
+          }),
+          ('POST', '/rest/v1/rpc/analise_categoria') => _json({
+            'historico': [
+              {'mes': '2025-09-01', 'total': 0},
+              {'mes': '2025-10-01', 'total': 100},
+              {'mes': '2025-11-01', 'total': 40.1},
+            ],
+            'quantidade': 1,
+            'maiores': [
+              {'data_hora': '2025-11-02T10:00:00', 'descricao': 'Feira', 'valor': 40.1},
+            ],
+            'descricoes': [
+              {'descricao': 'Feira', 'total': 40.1, 'vezes': 1},
+            ],
+          }),
+          ('GET', '/rest/v1/automaticas_com_data') => _json([
+            {
+              'id': 'a1',
+              'tipo': 'despesa',
+              'valor': 900,
+              'descricao': 'Aluguel',
+              'categoria_id': null,
+              'frequencia': 'mensal',
+              'inicio': '2025-01-31',
+              'vezes': 12,
+              'feitas': 10,
+              'pausada': false,
+              'proxima': '2025-11-30',
+            },
+          ]),
+          ('GET', '/rest/v1/metas_com_total') => _json([
+            {
+              'id': 'm1',
+              'nome': 'Viagem',
+              'icone': 'viagem',
+              'alvo': 3000,
+              'prazo': '2026-02-10',
+              'guardado': 400,
+            },
+          ]),
+          ('POST', _) when !r.url.path.contains('/rpc/') => http.Response('', 201),
+          ('PATCH' || 'DELETE', _) => http.Response('', 204),
+          _ => null,
+        },
+      );
+      final hoje = DateTime(2025, 11, 23);
+      final analise = await repo.analisarCategorias(DateTime(2025, 11), Tipo.despesa, hoje: hoje);
+      expect(analise.parcial, isTrue);
+      expect(analise.categorias.single.mudou, 1050);
+
+      final detalhe = await repo.analisarCategoria(null, Tipo.despesa, DateTime(2025, 11));
+      expect(detalhe.total, 4010);
+      // Novembro ainda não acabou: fica fora da média. Setembro é antes de começar.
+      expect(detalhe.media(hoje, anual: false), 10000);
+      expect(detalhe.media(DateTime(2026, 5), anual: false), 7005);
+
+      final a = (await repo.automaticas()).single;
+      expect((a.faltam, a.proxima, a.centavosPorMes), (2, DateTime(2025, 11, 30), 90000));
+      final meta = (await repo.metas()).single;
+      expect((meta.falta, meta.porMes(hoje), meta.conquistada), (260000, 86667, false));
+      expect(meta.porMes(DateTime(2026, 3)), isNull, reason: 'o prazo passou');
+
+      pedidos.clear();
+      await repo.guardarNaMeta('m1', -5000, hoje);
+      expect(jsonDecode(pedidos.single.body), {
+        'meta_id': 'm1',
+        'carteira_id': repo.carteira!.id,
+        'valor': '-50.00',
+        'data': '2025-11-23',
+      });
+      pedidos.clear();
+      await repo.salvarAutomatica(a);
+      final envio = pedidos.first;
+      expect((envio.method, envio.url.queryParameters['id']), ('PATCH', 'eq.a1'));
+      expect((jsonDecode(envio.body) as Map).containsKey('tipo'), isFalse);
+      expect(pedidos.last.url.path, endsWith('abrir_app'), reason: 'a de hoje já entra');
+    });
+
     test('importação: confere repetidos, grava em partes e lê o histórico', () async {
       final (repo, pedidos) = await criar(
         (r) => switch (r.url.path) {

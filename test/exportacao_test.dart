@@ -162,7 +162,8 @@ void main() {
 
   testWidgets('no Gratuito, explica que é do PRO e leva aos planos', (tester) async {
     await abrirTela(tester, RepositorioFalso());
-    expect(find.textContaining('faz parte do PRO Individual'), findsOneWidget);
+    expect(find.textContaining('Faz parte do PRO Individual'), findsOneWidget);
+    expect(find.text('Excel (.xlsx)'), findsNothing);
     expect(find.text('WhatsApp'), findsNothing);
     await tester.tap(find.text('Ver planos'));
     await tester.pumpAndSettle();
@@ -194,7 +195,7 @@ void main() {
 
     repo.falharCom = const ErroApp(Falha.precisaPro);
     await tocar(tester, 'E-mail');
-    expect(find.text('Exportar faz parte dos planos PRO.'), findsOneWidget);
+    expect(find.text('Isto faz parte dos planos PRO.'), findsOneWidget);
     expect(entrega.enviados, hasLength(4));
   });
 }

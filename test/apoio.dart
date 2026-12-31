@@ -7,6 +7,7 @@ import 'package:gestao_financeira_inteligente/dados/atualizacao.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/dados/pro.dart';
+import 'package:gestao_financeira_inteligente/dados/recursos_pro.dart';
 import 'package:gestao_financeira_inteligente/dados/repositorio.dart';
 import 'package:gestao_financeira_inteligente/dados/sessao.dart';
 import 'package:gestao_financeira_inteligente/exportacao/dados.dart';
@@ -350,6 +351,203 @@ class RepositorioFalso extends Repositorio {
       categorias: [for (final c in categorias) (nome: c.nome, tipo: c.tipo)],
       contas: [for (final c in _contas) (nome: c.nome, saldo: c.saldo)],
     );
+  }
+
+  // Recursos do PRO --------------------------------------------------------
+
+  void _soNoPro() {
+    _verificar();
+    if (!temPro) throw const ErroApp(Falha.precisaPro);
+  }
+
+  @override
+  Future<AnaliseDeCategorias> analisarCategorias(
+    DateTime mes,
+    Tipo tipo, {
+    int meses = 1,
+    required DateTime hoje,
+  }) async {
+    _soNoPro();
+    Iterable<Movimento> entre(String categoria, DateTime de, DateTime ate) => itens.where(
+      (m) =>
+          m.categoriaId == categoria &&
+          m.tipo == tipo &&
+          !m.quando.isBefore(de) &&
+          m.quando.isBefore(ate),
+    );
+    int soma(Iterable<Movimento> lista) => lista.fold(0, (s, m) => s + m.centavos);
+    final lista = [
+      for (final c in categorias)
+        if (c.tipo == tipo)
+          CategoriaAnalisada(
+            id: c.id,
+            nome: c.nome,
+            icone: c.icone,
+            total: soma(entre(c.id, mes, somarMeses(mes, meses))),
+            ateHoje: soma(entre(c.id, mes, somarMeses(mes, meses))),
+            anterior: soma(entre(c.id, somarMeses(mes, -meses), mes)),
+            quantidade: entre(c.id, mes, somarMeses(mes, meses)).length,
+          ),
+    ];
+    return AnaliseDeCategorias(
+      parcial: false,
+      categorias: lista.where((c) => c.total + c.anterior > 0).toList()
+        ..sort((a, b) => b.total.compareTo(a.total)),
+    );
+  }
+
+  @override
+  Future<DetalheDaCategoria> analisarCategoria(
+    String? id,
+    Tipo tipo,
+    DateTime mes, {
+    int meses = 1,
+  }) async {
+    _soNoPro();
+    final dela = [
+      for (final m in itens)
+        if (m.categoriaId == id && m.tipo == tipo) m,
+    ];
+    final agora = dela.where((m) => _noMes(m, mes)).toList()
+      ..sort((a, b) => b.centavos.compareTo(a.centavos));
+    return DetalheDaCategoria(
+      historico: [
+        for (var i = 11; i >= 0; i--)
+          (
+            mes: somarMeses(mes, -i),
+            total: dela
+                .where((m) => _noMes(m, somarMeses(mes, -i)))
+                .fold(0, (s, m) => s + m.centavos),
+          ),
+      ],
+      quantidade: agora.length,
+      maiores: [
+        for (final m in agora)
+          (quando: m.quando, descricao: m.descricao, centavos: m.centavos),
+      ],
+      descricoes: [
+        for (final m in agora)
+          if (m.descricao.isNotEmpty) (descricao: m.descricao, centavos: m.centavos, vezes: 1),
+      ],
+    );
+  }
+
+  List<Automatica> listaDeAutomaticas = [];
+
+  @override
+  Future<List<Automatica>> automaticas() async {
+    _soNoPro();
+    return List.of(listaDeAutomaticas);
+  }
+
+  @override
+  Future<void> salvarAutomatica(Automatica a) async {
+    _soNoPro();
+    listaDeAutomaticas = [
+      for (final x in listaDeAutomaticas)
+        if (x.id != a.id) x,
+      Automatica(
+        id: a.id ?? 'a${listaDeAutomaticas.length}',
+        tipo: a.tipo,
+        centavos: a.centavos,
+        descricao: a.descricao,
+        categoriaId: a.categoriaId,
+        frequencia: a.frequencia,
+        inicio: a.inicio,
+        vezes: a.vezes,
+        proxima: a.inicio,
+      ),
+    ];
+    notifyListeners();
+  }
+
+  @override
+  Future<void> pausarAutomatica(String id, {required bool pausada}) async {
+    listaDeAutomaticas = [
+      for (final x in listaDeAutomaticas)
+        x.id != id
+            ? x
+            : Automatica(
+                id: x.id,
+                tipo: x.tipo,
+                centavos: x.centavos,
+                descricao: x.descricao,
+                categoriaId: x.categoriaId,
+                frequencia: x.frequencia,
+                inicio: x.inicio,
+                vezes: x.vezes,
+                feitas: x.feitas,
+                pausada: pausada,
+                proxima: x.proxima,
+              ),
+    ];
+    notifyListeners();
+  }
+
+  @override
+  Future<void> excluirAutomatica(String id) async {
+    listaDeAutomaticas = [
+      for (final x in listaDeAutomaticas)
+        if (x.id != id) x,
+    ];
+    notifyListeners();
+  }
+
+  List<Meta> _metas = [];
+  final _valores = <String, List<ValorDaMeta>>{};
+
+  @override
+  Future<List<Meta>> metas() async {
+    _soNoPro();
+    return [
+      for (final m in _metas)
+        Meta(
+          id: m.id,
+          nome: m.nome,
+          icone: m.icone,
+          alvo: m.alvo,
+          prazo: m.prazo,
+          guardado: (_valores[m.id] ?? const []).fold(0, (s, v) => s + v.centavos),
+        ),
+    ];
+  }
+
+  @override
+  Future<void> salvarMeta(Meta m) async {
+    _soNoPro();
+    _metas = [
+      for (final x in _metas)
+        if (x.id != m.id) x,
+      Meta(id: m.id ?? 'm${_metas.length}', nome: m.nome, icone: m.icone, alvo: m.alvo, prazo: m.prazo),
+    ];
+    notifyListeners();
+  }
+
+  @override
+  Future<void> excluirMeta(String id) async {
+    _metas = [
+      for (final x in _metas)
+        if (x.id != id) x,
+    ];
+    notifyListeners();
+  }
+
+  @override
+  Future<List<ValorDaMeta>> valoresDaMeta(String id) async => List.of(_valores[id] ?? const []);
+
+  @override
+  Future<void> guardarNaMeta(String id, int centavos, DateTime data) async {
+    final lista = _valores.putIfAbsent(id, () => []);
+    lista.insert(0, ValorDaMeta(id: '$id-${lista.length}', centavos: centavos, data: data));
+    notifyListeners();
+  }
+
+  @override
+  Future<void> excluirValorDaMeta(String id) async {
+    for (final lista in _valores.values) {
+      lista.removeWhere((v) => v.id == id);
+    }
+    notifyListeners();
   }
 
   @override

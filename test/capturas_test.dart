@@ -3,6 +3,8 @@ library;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestao_financeira_inteligente/dados/modelos.dart';
+import 'package:gestao_financeira_inteligente/dados/recursos_pro.dart';
 import 'package:gestao_financeira_inteligente/main.dart';
 import 'package:gestao_financeira_inteligente/telas/formulario.dart';
 
@@ -112,6 +114,50 @@ void main() {
       await tester.tap(find.text('Exportar dados'));
       await tester.pumpAndSettle();
       await foto('15_exportar');
+      await tester.tap(find.byTooltip('Voltar').last);
+      await tester.pumpAndSettle();
+
+      await repo.salvarMeta(
+        Meta(nome: 'Viagem para a praia', icone: 'viagem', alvo: 300000, prazo: DateTime(2026, 5, 10)),
+      );
+      await repo.guardarNaMeta('m0', 85000, agoraFixo);
+      await repo.salvarMeta(const Meta(nome: 'Celular novo', icone: 'celular', alvo: 180000));
+      await repo.guardarNaMeta('m1', 180000, agoraFixo);
+      for (final (tipo, nome, categoria, centavos) in [
+        (Tipo.receita, 'Salário', 'obra', 350000),
+        (Tipo.despesa, 'Aluguel', 'mercado', 90000),
+      ]) {
+        await repo.salvarAutomatica(
+          Automatica(
+            tipo: tipo,
+            centavos: centavos,
+            descricao: nome,
+            categoriaId: categoria,
+            frequencia: Frequencia.mensal,
+            inicio: DateTime(2025, 12, 5),
+          ),
+        );
+      }
+      for (final (opcao, nome) in [
+        ('Relatórios avançados', '16_relatorios_avancados'),
+        ('Operações automáticas', '17_automaticas'),
+        ('Metas e objetivos', '18_metas'),
+      ]) {
+        await tester.ensureVisible(find.text(opcao));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(opcao));
+        await tester.pumpAndSettle();
+        await foto(nome);
+        if (opcao == 'Relatórios avançados') {
+          await tester.tap(find.text('Mercado').last);
+          await tester.pumpAndSettle();
+          await foto('16b_categoria');
+          await tester.tap(find.byTooltip('Voltar').last);
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byTooltip('Voltar').last);
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets('captura do login $modo', (tester) async {

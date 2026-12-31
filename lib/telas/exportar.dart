@@ -7,7 +7,7 @@ import '../preferencias.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
 import '../widgets/itens_opcoes.dart';
-import 'planos.dart';
+import 'recurso_pro.dart';
 
 /// Gera um arquivo com tudo da carteira aberta e manda para outro app.
 class TelaExportar extends StatefulWidget {
@@ -56,16 +56,19 @@ class _TelaExportarState extends State<TelaExportar> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: context.repositorio,
-    builder: (context, _) => _tela(context),
+  Widget build(BuildContext context) => SoNoPro(
+    icone: Icons.ios_share_rounded,
+    nome: context.t('Exportar dados', 'Export data'),
+    texto: context.t(
+      'Leve seus lançamentos em Excel ou SQLite e mande para o Drive, o e-mail ou o WhatsApp.',
+      'Take your entries as Excel or SQLite and send them to Drive, email or WhatsApp.',
+    ),
+    tela: _tela,
   );
 
   Widget _tela(BuildContext context) {
     final c = context.cores;
-    final repositorio = context.repositorio;
-    final liberado = repositorio.podeExportar;
-    final carteira = repositorio.carteira?.nome ?? '';
+    final carteira = context.repositorio.carteira?.nome ?? '';
     return Scaffold(
       appBar: Cabecalho(titulo: context.t('Exportar dados', 'Export data')),
       body: Coluna(
@@ -112,37 +115,20 @@ class _TelaExportarState extends State<TelaExportar> {
               marcada: _formato == Formato.sqlite,
               aoTocar: () => setState(() => _formato = Formato.sqlite),
             ),
-            if (liberado) ...[
-              SecaoOpcoes(context.t('Enviar para', 'Send to')),
-              for (final destino in _destinos) _itemDe(context, destino),
-              const SizedBox(height: 14),
-            ] else
-              const SizedBox(height: 6),
+            SecaoOpcoes(context.t('Enviar para', 'Send to')),
+            for (final destino in _destinos) _itemDe(context, destino),
+            const SizedBox(height: 14),
             Text(
-              liberado
-                  ? context.t(
-                      'O arquivo não tem senha: envie só para quem pode ver suas finanças.',
-                      'The file has no password: send it only to people who may see your finances.',
-                    )
-                  : context.t(
-                      'Exportar faz parte do PRO Individual e do PRO Família.',
-                      'Exporting is part of PRO Individual and PRO Family.',
-                    ),
+              context.t(
+                'O arquivo não tem senha: envie só para quem pode ver suas finanças.',
+                'The file has no password: send it only to people who may see your finances.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, height: 1.4, color: c.textoSuave),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: liberado
-          ? null
-          : BarraDeAcao(
-              texto: context.t('Ver planos', 'See plans'),
-              aoTocar: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const TelaPlanos()),
-              ),
-            ),
     );
   }
 

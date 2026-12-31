@@ -7,7 +7,9 @@ import '../widgets/comuns.dart';
 import '../widgets/filtros.dart';
 import '../widgets/graficos.dart';
 import '../widgets/icone_categoria.dart';
+import '../widgets/itens_opcoes.dart';
 import '../widgets/transicoes.dart';
+import 'analise.dart';
 
 enum _Visao { geral, categorias, evolucao }
 
@@ -207,6 +209,9 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
     );
   }
 
+  void _abrir(Widget tela) =>
+      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => tela));
+
   Widget _listaDeCategorias(BuildContext context, _Categorias dados) {
     final totais = dados.lista;
     if (totais.isEmpty) {
@@ -226,7 +231,32 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
             soma: soma,
             maior: totais.first.centavos,
             cor: dados.tipo == Tipo.receita ? context.cores.verde : context.cores.rosa,
+            aoTocar: () => _abrir(
+              TelaAnaliseCategoria(
+                id: t.id,
+                nome: t.nome,
+                icone: t.icone,
+                tipo: dados.tipo,
+                mes: widget.mes,
+                anual: dados.anual,
+              ),
+            ),
           ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          onPressed: () => _abrir(
+            TelaAnalise(mes: widget.mes, anual: dados.anual, tipo: dados.tipo),
+          ),
+          icon: const Icon(Icons.query_stats_rounded),
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: Text(context.t('Relatório avançado', 'Advanced report'))),
+              if (!context.repositorio.temPro) ...[const SizedBox(width: 10), const Selo('PRO')],
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -462,8 +492,10 @@ class _BarraDaCategoria extends StatelessWidget {
     required this.soma,
     required this.maior,
     required this.cor,
+    required this.aoTocar,
   });
 
+  final VoidCallback aoTocar;
   final TotalCategoria total;
   final int soma;
   final int maior;
@@ -474,58 +506,62 @@ class _BarraDaCategoria extends StatelessWidget {
     final c = context.cores;
     final f = context.formatos;
     return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            IconeCategoria(icone: total.icone, tamanho: 40),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          total.id == null ? context.t('Sem categoria', 'No category') : total.nome,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: aoTocar,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(
+            children: [
+              IconeCategoria(icone: total.icone, tamanho: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            total.id == null ? context.t('Sem categoria', 'No category') : total.nome,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          f.dinheiro(total.centavos),
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        f.dinheiro(total.centavos),
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      SizedBox(
-                        width: 58,
-                        child: Text(
-                          f.porcentagem(total.centavos, soma),
-                          textAlign: TextAlign.right,
-                          style: TextStyle(fontSize: 13, color: c.textoSuave),
+                        SizedBox(
+                          width: 58,
+                          child: Text(
+                            f.porcentagem(total.centavos, soma),
+                            textAlign: TextAlign.right,
+                            style: TextStyle(fontSize: 13, color: c.textoSuave),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: NumeroSuave(
+                        valor: total.centavos / maior,
+                        construir: (context, parte) => LinearProgressIndicator(
+                          value: parte,
+                          minHeight: 8,
+                          color: cor,
+                          backgroundColor: c.campo,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: NumeroSuave(
-                      valor: total.centavos / maior,
-                      construir: (context, parte) => LinearProgressIndicator(
-                        value: parte,
-                        minHeight: 8,
-                        color: cor,
-                        backgroundColor: c.campo,
-                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

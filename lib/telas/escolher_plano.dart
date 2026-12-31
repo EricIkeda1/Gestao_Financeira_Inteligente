@@ -98,10 +98,9 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
                     'Up to ${plano.maxCarteiras} separate wallets',
                   ),
                   context.t('Exportar em Excel e SQLite', 'Export to Excel and SQLite'),
-                  context.t(
-                    'Os próximos recursos do PRO, assim que saírem',
-                    'Upcoming PRO features as soon as they launch',
-                  ),
+                  context.t('Relatórios avançados por categoria', 'Advanced reports by category'),
+                  context.t('Operações automáticas', 'Automatic entries'),
+                  context.t('Metas e objetivos', 'Goals'),
                 ],
           etiqueta: plano.id == context.repositorio.assinatura?.planoId
               ? context.t('Seu plano', 'Your plan')
