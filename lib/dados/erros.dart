@@ -2,6 +2,7 @@
 enum Falha {
   semConexao,
   credenciais,
+  senhaAtual,
   emailEmUso,
   emailInvalido,
   senhaCurta,

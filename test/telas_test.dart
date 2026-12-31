@@ -162,6 +162,8 @@ void main() {
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Sign out'), 200);
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
@@ -226,6 +228,43 @@ void main() {
     await tester.pump();
     expect(find.byType(TelaInicio), findsNothing);
     expect(find.byType(TelaMovimentos), findsOneWidget);
+  });
+
+  testWidgets('Planos informa sem cobrar e Minha conta muda o nome', (tester) async {
+    await abrirApp(tester);
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    expect(find.text('Assinatura'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Planos e assinatura'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Planos e assinatura'));
+    await tester.pumpAndSettle();
+    expect(find.text('Seu plano'), findsOneWidget);
+    expect(find.text('Em breve'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    await tester.voltar();
+
+    await tester.scrollUntilVisible(find.text('Minha conta'), 200);
+    await tester.ensureVisible(find.text('Minha conta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Minha conta'));
+    await tester.pumpAndSettle();
+    expect(find.text('EI'), findsOneWidget);
+    expect(find.text('eric@exemplo.com'), findsOneWidget);
+    await tester.tap(find.text('Nome'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Yuji Ikeda');
+    await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
+    await tester.pumpAndSettle();
+    expect(find.text('YI'), findsOneWidget);
+
+    await tester.tap(find.text('Trocar senha'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Trocar senha'));
+    await tester.pumpAndSettle();
+    expect(find.text('Digite a senha atual.'), findsOneWidget);
+    expect(find.text('Use pelo menos 8 caracteres.'), findsOneWidget);
   });
 
   testWidgets('erro ao carregar oferece nova tentativa', (tester) async {

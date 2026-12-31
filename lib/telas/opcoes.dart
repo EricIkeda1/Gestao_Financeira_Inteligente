@@ -5,7 +5,11 @@ import '../formatos.dart';
 import '../preferencias.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../widgets/coroa.dart';
+import '../widgets/itens_opcoes.dart';
 import 'categorias.dart';
+import 'minha_conta.dart';
+import 'planos.dart';
 import 'transferencias.dart';
 
 class TelaOpcoes extends StatelessWidget {
@@ -29,14 +33,21 @@ class TelaOpcoes extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(margem, 4, margem, 24),
           children: [
-            _Secao(context.t('Configurações básicas', 'Basic settings')),
-            _Item(
-              icone: Icons.edit_note_rounded,
+            SecaoOpcoes(context.t('Configurações básicas', 'Basic settings')),
+            ItemOpcao(
+              icone: Icons.edit_square,
               nome: context.t('Editar categorias', 'Edit categories'),
               aoTocar: () => _abrir(context, const TelaCategorias()),
             ),
-            _Item(
-              marca: p.moeda.simbolo,
+            ItemOpcao(
+              marca: Text(
+                p.moeda.simbolo,
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  fontSize: p.moeda.simbolo.length > 2 ? 14 : 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               nome: context.t('Formato de moeda', 'Currency format'),
               aoTocar: () async {
                 final nova = await escolherOpcao<Moeda>(
@@ -52,18 +63,19 @@ class TelaOpcoes extends StatelessWidget {
                 if (nova != null) p.moeda = nova;
               },
             ),
-            _Item(
+            ItemOpcao(
               icone: Icons.calendar_today_outlined,
               nome: context.t('Formato de data e hora', 'Date and time format'),
               aoTocar: () => _abrir(context, const TelaDataHora()),
             ),
-            _Item(
+            ItemOpcao(
               icone: Icons.swap_horiz_rounded,
               nome: context.t('Transferências', 'Transfers'),
               aoTocar: () => _abrir(context, const TelaTransferencias()),
+              ultimo: true,
             ),
-            _Secao(context.t('Aparência', 'Appearance')),
-            _Item(
+            SecaoOpcoes(context.t('Aparência', 'Appearance')),
+            ItemOpcao(
               icone: p.tema == ThemeMode.light
                   ? Icons.light_mode_outlined
                   : Icons.dark_mode_outlined,
@@ -79,7 +91,7 @@ class TelaOpcoes extends StatelessWidget {
                 if (novo != null) p.tema = novo;
               },
             ),
-            _Item(
+            ItemOpcao(
               icone: Icons.palette_outlined,
               nome: context.t('Alterar cores', 'Change colors'),
               detalhe: context.t(p.destaque.nome, p.destaque.nomeIngles),
@@ -96,7 +108,7 @@ class TelaOpcoes extends StatelessWidget {
                 if (nova != null) p.destaque = nova;
               },
             ),
-            _Item(
+            ItemOpcao(
               icone: Icons.language_rounded,
               nome: context.t('Idioma', 'Language'),
               detalhe: p.idioma.nome,
@@ -110,16 +122,40 @@ class TelaOpcoes extends StatelessWidget {
                 if (novo != null) p.idioma = novo;
               },
             ),
-            _Item(
+            ItemOpcao(
               icone: Icons.notifications_none_rounded,
               nome: context.t('Notificações', 'Notifications'),
               aoTocar: () => _abrir(context, const TelaNotificacoes()),
+              ultimo: true,
             ),
-            _Secao(context.t('Conta', 'Account')),
-            _Item(
+            SecaoOpcoes(context.t('Assinatura', 'Subscription')),
+            ItemOpcao(
+              estilo: EstiloItem.cartao,
+              marca: Coroa(cor: context.cores.destaque, tamanho: 32),
+              nome: context.t('Planos e assinatura', 'Plans and subscription'),
+              detalhe: context.t(
+                'Conheça os planos, recursos e gerencie sua assinatura.',
+                'See plans and features, and manage your subscription.',
+              ),
+              selo: const Selo('PRO'),
+              aoTocar: () => _abrir(context, const TelaPlanos()),
+            ),
+            SecaoOpcoes(context.t('Conta', 'Account')),
+            ItemOpcao(
+              icone: Icons.person_outline_rounded,
+              nome: context.t('Minha conta', 'My account'),
+              detalhe: context.t('Seus dados e preferências.', 'Your details and preferences.'),
+              aoTocar: () => _abrir(context, const TelaMinhaConta()),
+              ultimo: true,
+            ),
+            ItemOpcao(
+              estilo: EstiloItem.perigo,
               icone: Icons.logout_rounded,
-              nome: context.t('Sair', 'Sign out'),
-              detalhe: context.sessao.email,
+              nome: context.t('Sair da conta', 'Sign out'),
+              detalhe: context.t(
+                'Encerra sua sessão no aplicativo.',
+                'Ends your session in the app.',
+              ),
               aoTocar: () => _sair(context),
             ),
           ],
@@ -156,69 +192,6 @@ class TelaOpcoes extends StatelessWidget {
   }
 }
 
-class _Secao extends StatelessWidget {
-  const _Secao(this.texto);
-  final String texto;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Text(
-      texto,
-      style: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-        color: context.cores.textoDestaque,
-      ),
-    ),
-  );
-}
-
-class _Item extends StatelessWidget {
-  const _Item({this.icone, this.marca, required this.nome, required this.aoTocar, this.detalhe});
-
-  final IconData? icone;
-  final String? marca;
-  final String nome;
-  final String? detalhe;
-  final VoidCallback aoTocar;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.cores;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.linha)),
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-        minTileHeight: 54,
-        leading: SizedBox(
-          width: 32,
-          child: marca != null
-              ? Text(
-                  marca!,
-                  textAlign: TextAlign.center,
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    fontSize: marca!.length > 2 ? 13 : 17,
-                    fontWeight: FontWeight.w600,
-                    color: c.texto,
-                  ),
-                )
-              : Icon(icone, color: c.texto),
-        ),
-        title: Text(nome, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-        subtitle: detalhe == null
-            ? null
-            : Text(detalhe!, style: TextStyle(fontSize: 13, color: c.textoSuave)),
-        trailing: Icon(Icons.chevron_right_rounded, color: c.texto),
-        onTap: aoTocar,
-      ),
-    );
-  }
-}
-
 class TelaDataHora extends StatelessWidget {
   const TelaDataHora({super.key});
 
@@ -233,7 +206,7 @@ class TelaDataHora extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(margem, 4, margem, 24),
           children: [
-            _Secao(context.t('Data', 'Date')),
+            SecaoOpcoes(context.t('Data', 'Date')),
             RadioGroup<FormatoData>(
               groupValue: p.formatoData,
               onChanged: (v) {
@@ -250,7 +223,7 @@ class TelaDataHora extends StatelessWidget {
                 ],
               ),
             ),
-            _Secao(context.t('Hora', 'Time')),
+            SecaoOpcoes(context.t('Hora', 'Time')),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(context.t('Relógio de 24 horas', '24-hour clock')),

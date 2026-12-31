@@ -46,6 +46,10 @@ String explicarErro(BuildContext context, Object erro) {
       'No connection. Check your internet and try again.',
     ),
     Falha.credenciais => context.t('E-mail ou senha incorretos.', 'Wrong email or password.'),
+    Falha.senhaAtual => context.t(
+      'A senha atual está incorreta.',
+      'The current password is wrong.',
+    ),
     Falha.emailEmUso => context.t(
       'Já existe uma conta com esse e-mail. Entre com ela.',
       'An account with this email already exists. Sign in instead.',

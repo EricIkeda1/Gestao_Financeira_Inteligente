@@ -438,3 +438,29 @@ Future<bool> confirmarExclusao(BuildContext context, String titulo, String texto
       ),
     ) ??
     false;
+
+/// Folha inferior com título e campos, que sobe junto com o teclado.
+class FolhaFormulario extends StatelessWidget {
+  const FolhaFormulario({super.key, required this.titulo, required this.filhos});
+  final String titulo;
+  final List<Widget> filhos;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(titulo, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 16),
+            ...filhos,
+          ],
+        ),
+      ),
+    ),
+  );
+}

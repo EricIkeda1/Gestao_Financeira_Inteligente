@@ -122,9 +122,12 @@ class TelaInicio extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
-        Text(
-          '${context.t('Olá', 'Hi')}, ${context.sessao.primeiroNome}! 👋',
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+        ListenableBuilder(
+          listenable: context.sessao,
+          builder: (context, _) => Text(
+            '${context.t('Olá', 'Hi')}, ${context.sessao.primeiroNome}! 👋',
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+          ),
         ),
         const SizedBox(height: 6),
         Text(

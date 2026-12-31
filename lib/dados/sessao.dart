@@ -117,6 +117,28 @@ class Sessao extends ChangeNotifier {
     });
   }
 
+  Future<void> mudarNome(String nome) async {
+    await _enviar('/update-user', {'name': nome.trim()}, cookie: _cookie);
+    _nome = nome.trim();
+    await _gravar();
+    notifyListeners();
+  }
+
+  /// Também desconecta os outros aparelhos. O servidor troca a sessão deste,
+  /// então o cookie novo precisa ser guardado.
+  Future<void> mudarSenha({required String atual, required String nova}) async {
+    final resposta = await _enviar('/change-password', {
+      'currentPassword': atual,
+      'newPassword': nova,
+      'revokeOtherSessions': true,
+    }, cookie: _cookie);
+    final novoCookie = lerCookieDeSessao(resposta.headers['set-cookie']);
+    if (novoCookie != null) {
+      _cookie = novoCookie;
+      await _gravar();
+    }
+  }
+
   Future<void> sair() async {
     final cookie = _cookie;
     await _encerrar();
@@ -230,7 +252,7 @@ class Sessao extends ChangeNotifier {
   Future<void> _gravar() =>
       _cofre.gravar(jsonEncode({'cookie': _cookie, 'nome': _nome, 'email': _email}));
 
-  Future<http.Response> _enviar(String caminho, Map<String, String> dados, {String? cookie}) async {
+  Future<http.Response> _enviar(String caminho, Map<String, Object> dados, {String? cookie}) async {
     final resposta = await _tentar(
       () => _http.post(
         Uri.parse('$url$caminho'),
@@ -250,10 +272,12 @@ class Sessao extends ChangeNotifier {
     if (codigo.startsWith('USER_ALREADY_EXISTS')) return Falha.emailEmUso;
     return switch (codigo) {
       'INVALID_EMAIL_OR_PASSWORD' => Falha.credenciais,
+      'INVALID_PASSWORD' => Falha.senhaAtual,
       'INVALID_EMAIL' => Falha.emailInvalido,
       'PASSWORD_TOO_SHORT' => Falha.senhaCurta,
       'INVALID_OTP' || 'OTP_EXPIRED' => Falha.codigoInvalido,
       'TOO_MANY_ATTEMPTS' => Falha.muitasTentativas,
+      _ when status == 401 => Falha.sessaoExpirada,
       _ => Falha.desconhecida,
     };
   }

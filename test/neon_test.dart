@@ -110,6 +110,41 @@ void main() {
       expect(sessao.estado, EstadoSessao.dentro);
     });
 
+    test('troca nome e senha usando a sessão, e guarda o cookie novo', () async {
+      final cofre = CofreFalso(jsonEncode({'cookie': _cookie, 'nome': 'E', 'email': 'e@e.co'}));
+      final pedidos = <http.Request>[];
+      final sessao = Sessao(
+        cofre: cofre,
+        cliente: MockClient((r) async {
+          pedidos.add(r);
+          if (r.url.path.endsWith('/change-password')) {
+            if ((jsonDecode(r.body) as Map)['currentPassword'] != 'senha-velha') {
+              return _json({'code': 'INVALID_PASSWORD'}, 400);
+            }
+            return _json({'token': 'x'}, 200, {
+              'set-cookie': '__Secure-neon-auth.session_token=novo; Path=/',
+            });
+          }
+          return _json({'status': true});
+        }),
+      );
+      await sessao.iniciar();
+      await sessao.mudarNome(' Yuji Ikeda ');
+      expect(sessao.primeiroNome, 'Yuji');
+      expect(pedidos.last.headers['Cookie'], _cookie);
+      expect(jsonDecode(pedidos.last.body), {'name': 'Yuji Ikeda'});
+
+      await expectLater(
+        sessao.mudarSenha(atual: 'errada', nova: 'senha-nova'),
+        _falha(Falha.senhaAtual),
+      );
+      await sessao.mudarSenha(atual: 'senha-velha', nova: 'senha-nova');
+      expect((jsonDecode(pedidos.last.body) as Map)['revokeOtherSessions'], isTrue);
+      expect(cofre.valor, contains('session_token=novo'));
+      expect(cofre.valor, contains('Yuji Ikeda'));
+      expect(cofre.valor, isNot(contains('senha')));
+    });
+
     test('traduz erros do login', () async {
       Future<void> tentar(int status, String codigo) => Sessao(
         cofre: CofreFalso(),
