@@ -129,8 +129,10 @@ class _TelaImportarState extends State<TelaImportar> {
             Text(
               [
                 context.t(
-                  'Aceita Excel (.xlsx), CSV e extrato do banco em OFX.',
-                  'Accepts Excel (.xlsx), CSV and OFX bank statements.',
+                  'Aceita Excel (.xlsx), CSV, extrato em OFX e banco de dados de outro app '
+                      '(.sqlite ou .db).',
+                  'Accepts Excel (.xlsx), CSV, OFX statements and databases from other apps '
+                      '(.sqlite or .db).',
                 ),
                 if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
                   context.t(

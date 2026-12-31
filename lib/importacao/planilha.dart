@@ -4,22 +4,40 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 
-/// Uma aba do Excel, um CSV ou um extrato, já como linhas e colunas. Cada
+import 'sqlite.dart';
+
+/// Uma aba do Excel, um CSV, um extrato ou uma tabela de banco, já como linhas e colunas. Cada
 /// célula é texto, número, data ou nulo.
 class Tabela {
-  const Tabela(this.nome, this.linhas);
+  const Tabela(
+    this.nome,
+    this.linhas, {
+    this.banco = false,
+    this.inteiras = const {},
+    this.tipoDeduzido = false,
+  });
+
   final String nome;
   final List<List<Object?>> linhas;
+
+  /// Veio de um banco de dados, em que só uma das tabelas tem os lançamentos.
+  final bool banco;
+
+  /// No banco, as colunas que só aceitam número inteiro.
+  final Set<int> inteiras;
+
+  /// Receita e despesa foram deduzidas de um código, sem certeza.
+  final bool tipoDeduzido;
 }
 
 /// Por que um arquivo não pôde ser lido.
 enum ArquivoIlegivel implements Exception { excelAntigo, pdf, grande, vazio, desconhecido }
 
-const _limiteDeBytes = 15 * 1024 * 1024;
+const _limiteDeBytes = 50 * 1024 * 1024;
 
 /// Descobre o formato pelo conteúdo, e não pela extensão: bancos costumam
 /// chamar de ".xls" o que é CSV ou página da internet.
-List<Tabela> lerTabelas(Uint8List bytes) {
+List<Tabela> lerTabelas(Uint8List bytes, {bool dentroDeZip = false}) {
   if (bytes.isEmpty) throw ArquivoIlegivel.vazio;
   if (bytes.length > _limiteDeBytes) throw ArquivoIlegivel.grande;
   bool comeca(List<int> marca) {
@@ -36,8 +54,10 @@ List<Tabela> lerTabelas(Uint8List bytes) {
 
   final List<Tabela> tabelas;
   try {
-    if (comeca(const [0x50, 0x4B])) {
-      tabelas = _lerExcel(bytes);
+    if (comeca(ascii.encode('SQLite format 3'))) {
+      tabelas = lerSqlite(bytes);
+    } else if (comeca(const [0x50, 0x4B])) {
+      tabelas = _lerZip(bytes, dentroDeZip: dentroDeZip);
     } else {
       final texto = _decodificar(bytes);
       final inicio = texto.substring(0, texto.length.clamp(0, 4000)).toLowerCase();
@@ -223,10 +243,29 @@ String _semMarcas(String html) => html
 
 // Excel (.xlsx) ------------------------------------------------------------------------
 
-/// Um .xlsx é um zip com arquivos XML: a lista de abas, os textos (que ficam
-/// fora das células), os formatos (que dizem o que é data) e cada aba.
-List<Tabela> _lerExcel(Uint8List bytes) {
+/// Um .xlsx é um zip. Se for um zip comum, como os backups de alguns apps,
+/// procura dentro dele o primeiro arquivo que dê para ler.
+List<Tabela> _lerZip(Uint8List bytes, {required bool dentroDeZip}) {
   final zip = ZipDecoder().decodeBytes(bytes);
+  if (zip.findFile('xl/workbook.xml') != null) return _lerExcel(zip);
+  if (dentroDeZip) throw ArquivoIlegivel.desconhecido;
+  final extensao = RegExp(r'\.(sqlite3?|db3?|xlsx|csv|ofx)$', caseSensitive: false);
+  for (final arquivo in zip.files) {
+    if (!arquivo.isFile || arquivo.size > _limiteDeBytes || !extensao.hasMatch(arquivo.name)) {
+      continue;
+    }
+    try {
+      return lerTabelas(arquivo.content, dentroDeZip: true);
+    } on ArquivoIlegivel {
+      continue;
+    }
+  }
+  throw ArquivoIlegivel.desconhecido;
+}
+
+/// O .xlsx guarda arquivos XML: a lista de abas, os textos (que ficam
+/// fora das células), os formatos (que dizem o que é data) e cada aba.
+List<Tabela> _lerExcel(Archive zip) {
   XmlDocument? abrir(String caminho) {
     final arquivo = zip.findFile(caminho);
     return arquivo == null ? null : XmlDocument.parse(utf8.decode(arquivo.content));

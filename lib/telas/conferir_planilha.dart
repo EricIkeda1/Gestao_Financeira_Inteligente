@@ -37,6 +37,8 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
   Map<Campo, int>? _colunas;
   DateTime? _mes;
   bool _inverter = false;
+  String? _tabela;
+  bool? _emCentavos;
   int _pedido = 0;
 
   @override
@@ -70,6 +72,8 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
       colunas: _colunas,
       mes: _mes,
       inverter: _inverter,
+      tabela: _tabela,
+      emCentavos: _emCentavos,
     );
     final itens = [for (final l in leitura.lancamentos) _sugestao.aplicar(l)];
     final repetidos = itens.isEmpty ? <int>{} : await context.repositorio.repetidos(itens);
@@ -103,6 +107,36 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
     );
     if (novas != null) await _refazer(() => _colunas = novas);
   }
+
+  Future<void> _trocarTabela(Leitura leitura) async {
+    final atual = leitura.tabelas.map((t) => t.tabela.nome).firstOrNull ?? '';
+    final escolhida = await escolherOpcao<String>(
+      context,
+      titulo: context.t('Onde estão os lançamentos?', 'Where are the entries?'),
+      atual: atual,
+      opcoes: {
+        for (final MapEntry(key: nome, value: linhas) in leitura.tabelasDoBanco.entries)
+          nome: context.t('$nome ($linhas linhas)', '$nome ($linhas rows)'),
+      },
+    );
+    if (escolhida == null) return;
+    await _refazer(() {
+      _tabela = escolhida;
+      _colunas = null;
+      _emCentavos = null;
+    });
+  }
+
+  Widget _botaoDaTabela(BuildContext context, Leitura leitura) => TextButton.icon(
+    onPressed: () => _trocarTabela(leitura),
+    icon: const Icon(Icons.storage_rounded),
+    label: Text(
+      context.t(
+        'Tabela: ${leitura.tabelas.map((t) => t.tabela.nome).join(', ')}',
+        'Table: ${leitura.tabelas.map((t) => t.tabela.nome).join(', ')}',
+      ),
+    ),
+  );
 
   Future<void> _importar() async {
     if (!podeEditar(context)) return;
@@ -182,16 +216,18 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
           'PDF cannot be read yet. In your bank app, export the statement as OFX, CSV or Excel.',
         ),
         ArquivoIlegivel.grande => context.t(
-          'O arquivo passa de 15 MB. Divida em partes menores.',
-          'The file is over 15 MB. Split it into smaller parts.',
+          'O arquivo passa de 50 MB. Divida em partes menores.',
+          'The file is over 50 MB. Split it into smaller parts.',
         ),
         ArquivoIlegivel.vazio => context.t(
           'Não há nada escrito neste arquivo.',
           'This file is empty.',
         ),
         ArquivoIlegivel.desconhecido => context.t(
-          'Não reconheci este arquivo. Use Excel (.xlsx), CSV ou OFX.',
-          'I did not recognize this file. Use Excel (.xlsx), CSV or OFX.',
+          'Não reconheci este arquivo. Use Excel (.xlsx), CSV, OFX ou banco SQLite. '
+              'Um banco protegido por senha também não abre.',
+          'I did not recognize this file. Use Excel (.xlsx), CSV, OFX or an SQLite database. '
+              'A password-protected database will not open either.',
         ),
       },
     );
@@ -199,16 +235,21 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
 
   Widget _nadaEncontrado(BuildContext context, Leitura leitura) {
     final principal = leitura.principal;
-    return Recado(
-      icone: Icons.search_off_rounded,
-      texto: principal == null
-          ? context.t('Não encontrei lançamentos.', 'I found no entries.')
-          : context.t(
-              'Não reconheci as colunas sozinho. Mostre qual é a data e qual é o valor.',
-              'I could not recognize the columns. Show me which one is the date and the amount.',
-            ),
-      botao: principal == null ? null : context.t('Escolher colunas', 'Choose columns'),
-      aoTocar: principal == null ? null : () => _corrigirColunas(principal),
+    return ListView(
+      children: [
+        Recado(
+          icone: Icons.search_off_rounded,
+          texto: principal == null
+              ? context.t('Não encontrei lançamentos.', 'I found no entries.')
+              : context.t(
+                  'Não reconheci as colunas sozinho. Mostre qual é a data e qual é o valor.',
+                  'I could not recognize the columns. Show me which one is the date and the amount.',
+                ),
+          botao: principal == null ? null : context.t('Escolher colunas', 'Choose columns'),
+          aoTocar: principal == null ? null : () => _corrigirColunas(principal),
+        ),
+        if (leitura.tabelasDoBanco.length > 1) Center(child: _botaoDaTabela(context, leitura)),
+      ],
     );
   }
 
@@ -317,6 +358,18 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
           value: _inverter,
           onChanged: (v) => _refazer(() => _inverter = v),
         ),
+        if (leitura.emCentavos case final emCentavos?)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.t('Valores em centavos', 'Amounts in cents')),
+            subtitle: Text(
+              context.t('Ligado, 4590 vira 45,90.', 'When on, 4590 becomes 45.90.'),
+            ),
+            value: emCentavos,
+            onChanged: (v) => _refazer(() => _emCentavos = v),
+          ),
+        if (leitura.tabelasDoBanco.length > 1)
+          Align(alignment: Alignment.centerLeft, child: _botaoDaTabela(context, leitura)),
         if (principal != null)
           Align(
             alignment: Alignment.centerLeft,

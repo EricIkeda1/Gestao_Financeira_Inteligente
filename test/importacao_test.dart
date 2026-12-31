@@ -26,6 +26,8 @@ Leitura _ler(
 
 Leitura _texto(String texto, {String nome = 'extrato.csv'}) => _ler(utf8.encode(texto), nome: nome);
 
+const _despesasDoRoom = 1248009;
+
 /// "2025-03-05 +4200.00 Salário [Categoria]", do mais antigo para o mais novo.
 List<String> _resumo(Leitura l) => [
   for (final i in l.lancamentos.reversed)
@@ -244,6 +246,62 @@ void main() {
       '2025-01-01 -60.00 Água',
     });
     expect(l.semData, isFalse);
+  });
+
+  group('banco SQLite de outro app', () {
+    Leitura abrir(String nome, {String? tabela, bool? emCentavos}) => detectar(
+      lerTabelas(File('test/arquivos/$nome').readAsBytesSync()),
+      arquivo: nome,
+      hoje: DateTime(2025, 11, 23),
+      tabela: tabela,
+      emCentavos: emCentavos,
+    );
+    int soma(Leitura l, Tipo tipo) =>
+        l.lancamentos.where((i) => i.tipo == tipo).fold(0, (s, i) => s + i.centavos);
+
+    test('acha a tabela certa, liga as categorias e lê centavos e datas em número', () {
+      final l = abrir('app_room.sqlite');
+      expect(l.tabelas.single.tabela.nome, 'transactions');
+      expect(l.lancamentos, hasLength(891), reason: 'os 9 marcados como apagados ficam de fora');
+      expect(soma(l, Tipo.despesa), _despesasDoRoom);
+      expect(soma(l, Tipo.receita), 30 * 500000);
+      final primeiro = l.lancamentos.last;
+      expect(primeiro.quando.toUtc(), DateTime.utc(2025, 1, 1, 12));
+      expect((primeiro.descricao, primeiro.categoria), ('Salário', 'Salário'));
+      expect(l.lancamentos[l.lancamentos.length - 2].categoria, 'Mercado');
+      // Texto maior que uma página do arquivo.
+      expect(l.lancamentos.where((i) => i.descricao.startsWith('Lista comprida xxx')), hasLength(1));
+      expect((l.emCentavos, l.semSinal), (true, true));
+      expect(soma(abrir('app_room.sqlite', emCentavos: false), Tipo.receita), 30 * 50000000);
+      expect(l.tabelasDoBanco['budgets'], 1499);
+      expect(abrir('app_room.sqlite', tabela: 'budgets').lancamentos, hasLength(1499));
+    });
+
+    test('receitas e despesas em tabelas separadas, com texto em UTF-16', () {
+      expect(_resumo(abrir('app_simples.db')), [
+        '2025-05-05 +3000.00 Salário',
+        '2025-05-10 +1500.50 Freela – maio',
+        '2025-05-11 -12.90 Pão [Padaria]',
+        '2025-05-12 -200.00 Luz [Casa]',
+      ]);
+    });
+
+    test('backup em zip, com UUID e o tipo guardado na categoria', () {
+      expect(_resumo(abrir('backup.zip')), [
+        '2025-05-01 -45.90 Feira [Mercado]',
+        '2025-05-02 +300.00 [Vendas]',
+      ]);
+    });
+
+    test('arquivo cortado não trava', () {
+      final bytes = File('test/arquivos/app_room.sqlite').readAsBytesSync();
+      final metade = Uint8List.sublistView(bytes, 0, bytes.length ~/ 2);
+      try {
+        expect(lerTabelas(metade), isNotEmpty);
+      } on ArquivoIlegivel catch (e) {
+        expect(e, ArquivoIlegivel.desconhecido);
+      }
+    });
   });
 
   test('a pessoa pode dizer qual coluna é cada coisa', () {

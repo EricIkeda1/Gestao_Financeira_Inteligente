@@ -79,8 +79,8 @@ class TelaOpcoes extends StatelessWidget {
                 icone: Icons.upload_file_rounded,
                 nome: context.t('Importar planilha', 'Import spreadsheet'),
                 detalhe: context.t(
-                  'Excel, CSV ou extrato do banco.',
-                  'Excel, CSV or bank statement.',
+                  'Excel, CSV, extrato ou banco de outro app.',
+                  'Excel, CSV, statement or another app\'s database.',
                 ),
                 aoTocar: () => _abrir(context, const TelaImportar()),
               ),

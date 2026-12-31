@@ -62,6 +62,8 @@ class Leitura {
     required this.ignoradas,
     required this.semSinal,
     required this.semData,
+    this.emCentavos,
+    this.tabelasDoBanco = const {},
   });
 
   final List<Lancamento> lancamentos;
@@ -75,6 +77,13 @@ class Leitura {
 
   /// A planilha não tinha datas; foi usado o mês escolhido.
   final bool semData;
+
+  /// Se os valores inteiros do banco foram lidos como centavos; nulo quando não
+  /// há dúvida.
+  final bool? emCentavos;
+
+  /// Nome e quantidade de linhas das tabelas do banco, para trocar a escolhida.
+  final Map<String, int> tabelasDoBanco;
 
   /// A tabela que a tela mostra para corrigir as colunas.
   TabelaLida? get principal {
@@ -94,7 +103,8 @@ bool _serve(Map<Campo, int> c) =>
 /// Entende as tabelas e devolve os lançamentos, do mais novo para o mais antigo.
 ///
 /// [colunas] é a correção feita pela pessoa; vale para todas as abas com os
-/// mesmos títulos. [mes] é usado quando a planilha não tem datas.
+/// mesmos títulos. [mes] é usado quando a planilha não tem datas. Em um banco de
+/// dados, [tabela] e [emCentavos] trocam o que foi deduzido.
 Leitura detectar(
   List<Tabela> tabelas, {
   required String arquivo,
@@ -102,9 +112,26 @@ Leitura detectar(
   Map<Campo, int>? colunas,
   DateTime? mes,
   bool inverter = false,
+  String? tabela,
+  bool? emCentavos,
 }) {
-  final contexto = _Contexto(arquivo: arquivo, hoje: hoje, mes: mes, inverter: inverter);
+  final contexto = _Contexto(
+    arquivo: arquivo,
+    hoje: hoje,
+    mes: mes,
+    inverter: inverter,
+    emCentavos: emCentavos,
+  );
   var lidas = [for (final t in tabelas) _entender(t, contexto)];
+  final doBanco = {
+    for (final t in tabelas)
+      if (t.banco) t.nome: t.linhas.length - 1,
+  };
+  if (doBanco.isNotEmpty) {
+    lidas = tabela == null
+        ? _escolherDoBanco(lidas)
+        : [for (final t in lidas) if (t.tabela.nome == tabela) t];
+  }
 
   if (colunas != null) {
     final principal = Leitura(
@@ -143,11 +170,54 @@ Leitura detectar(
     ignoradas: contexto.ignoradas,
     semSinal: contexto.semSinal,
     semData: contexto.semData && lancamentos.isNotEmpty,
+    emCentavos: contexto.dividiu,
+    tabelasDoBanco: doBanco,
   );
 }
 
+/// Um app guarda contas, metas, orçamentos… Os lançamentos ficam na tabela com
+/// data e valor que tem o nome certo ou mais linhas; ou em duas, uma de receitas
+/// e outra de despesas.
+List<TabelaLida> _escolherDoBanco(List<TabelaLida> lidas) {
+  final candidatas = [
+    for (final t in lidas)
+      if (t.entendida && t.colunas.containsKey(Campo.data)) t,
+  ];
+  if (candidatas.isEmpty) {
+    // Nenhuma serve sozinha: mostra a maior para a pessoa dizer as colunas.
+    final porTamanho = [...lidas]
+      ..sort((a, b) => b.tabela.linhas.length.compareTo(a.tabela.linhas.length));
+    return porTamanho.take(1).toList();
+  }
+  final divididas = [
+    for (final t in candidatas)
+      if (_secaoDaTabela(t.tabela.nome) != null) t,
+  ];
+  if ({for (final t in divididas) _secaoDaTabela(t.tabela.nome)}.length == 2) return divididas;
+
+  final certo = RegExp(r'transac|transaction|trx|moviment|lancament|record|registro|entries|inoutcome|extrato|expense|gasto');
+  final errado = RegExp(r'budget|orcament|recorr|recurr|template|schedul|goal|meta|transfer|lembrete|remind|log|cache');
+  int pontos(TabelaLida t) {
+    final nome = normalizar(t.tabela.nome).replaceAll(' ', '');
+    final base = errado.hasMatch(nome) ? 0 : certo.hasMatch(nome) ? 2 : 1;
+    return base * 1000000 + t.tabela.linhas.length;
+  }
+
+  return [candidatas.reduce((a, b) => pontos(b) > pontos(a) ? b : a)];
+}
+
+/// "tb_despesas" → despesa
+Tipo? _secaoDaTabela(String nome) =>
+    normalizar(nome).split(' ').take(2).map(_secaoDe).nonNulls.firstOrNull;
+
 class _Contexto {
-  _Contexto({required this.arquivo, required this.hoje, required this.mes, required this.inverter});
+  _Contexto({
+    required this.arquivo,
+    required this.hoje,
+    required this.mes,
+    required this.inverter,
+    this.emCentavos,
+  });
   final String arquivo;
   final DateTime hoje;
   final DateTime? mes;
@@ -155,6 +225,10 @@ class _Contexto {
   int ignoradas = 0;
   bool semSinal = false;
   bool semData = false;
+
+  /// Escolha da pessoa e o que valeu no fim.
+  final bool? emCentavos;
+  bool? dividiu;
 }
 
 // Entender a tabela -----------------------------------------------------------------
@@ -175,7 +249,7 @@ const _nomes = <Campo, List<String>>{
   ],
   Campo.valor: [
     'valor', 'amount', 'value', 'preco', 'price', 'quantia', 'montante', 'valor total',
-    'valor final', 'valor pago', 'custo', 'total', //
+    'valor final', 'valor pago', 'custo', 'money', 'total', //
   ],
   Campo.entrada: [
     'entrada', 'entradas', 'credito', 'creditos', 'receita', 'receitas', 'recebido', 'recebidos',
@@ -405,6 +479,13 @@ Iterable<Lancamento> _lerLinhas(TabelaLida t, _Contexto contexto) sync* {
   final mesFixo = mesDaAba ?? contexto.mes ?? DateTime(contexto.hoje.year, contexto.hoje.month);
   if (colunaData == null && mesDaAba == null) contexto.semData = true;
 
+  // Bancos costumam guardar centavos em número inteiro: 4590 é R$ 45,90.
+  final dividir = _guardaCentavos(t, linhas, contexto);
+  int? dinheiro(List<Object?> linha, Campo campo) {
+    final v = centavosDoTexto(em(linha, campo));
+    return v == null || !dividir ? v : (v / 100).round();
+  }
+
   final valores = [
     for (final l in linhas)
       if (centavosDoTexto(em(l, Campo.valor)) case final v? when v != 0) v,
@@ -418,9 +499,9 @@ Iterable<Lancamento> _lerLinhas(TabelaLida t, _Contexto contexto) sync* {
 
   DateTime? ultimaData;
   for (final linha in linhas) {
-    final unico = centavosDoTexto(em(linha, Campo.valor));
-    final entrada = centavosDoTexto(em(linha, Campo.entrada));
-    final saida = centavosDoTexto(em(linha, Campo.saida));
+    final unico = dinheiro(linha, Campo.valor);
+    final entrada = dinheiro(linha, Campo.entrada);
+    final saida = dinheiro(linha, Campo.saida);
     final temAlgum = [unico, entrada, saida].any((v) => v != null && v != 0);
 
     final celulaData = em(linha, Campo.data);
@@ -469,13 +550,16 @@ Iterable<Lancamento> _lerLinhas(TabelaLida t, _Contexto contexto) sync* {
     final Tipo tipo;
     if (tipoDoTexto(em(linha, Campo.tipo)) case final informado?) {
       tipo = informado;
+      if (t.tabela.tipoDeduzido) contexto.semSinal = true;
     } else if (cartao) {
       tipo = unico < 0 ? Tipo.receita : Tipo.despesa;
     } else if (temNegativo) {
       tipo = unico < 0 ? Tipo.despesa : Tipo.receita;
     } else {
       // Aba "Receitas" ou "Gastos de março".
-      final secao = _secaoDe(t.tabela.nome);
+      final secao = t.tabela.banco
+          ? _secaoDaTabela(t.tabela.nome)
+          : _secaoDe(t.tabela.nome);
       if (secao == null) contexto.semSinal = true;
       tipo =
           secao ??
@@ -483,6 +567,24 @@ Iterable<Lancamento> _lerLinhas(TabelaLida t, _Contexto contexto) sync* {
     }
     yield criar(unico, tipo);
   }
+}
+
+bool _guardaCentavos(TabelaLida t, List<List<Object?>> linhas, _Contexto contexto) {
+  if (!t.tabela.banco) return false;
+  final colunas = [
+    for (final campo in const [Campo.valor, Campo.entrada, Campo.saida]) ?t.colunas[campo],
+  ];
+  final valores = [
+    for (final linha in linhas)
+      for (final c in colunas)
+        if (c < linha.length) ?linha[c],
+  ];
+  if (valores.isEmpty || !valores.every((v) => v is num && v == v.roundToDouble())) return false;
+  final peloNome = colunas.any((c) => RegExp('cent').hasMatch(t.titulos.elementAtOrNull(c) ?? ''));
+  final deduzido =
+      peloNome ||
+      colunas.every(t.tabela.inteiras.contains) && valores.any((v) => (v as num).abs() >= 1000);
+  return contexto.dividiu = contexto.emCentavos ?? deduzido;
 }
 
 bool _categoriaServe(String nome) {
@@ -499,6 +601,7 @@ bool _ehTotal(String texto) => RegExp(
 
 /// Linha com três meses ou mais, um em cada coluna.
 int? _cabecalhoDeMeses(Tabela tabela, _Contexto contexto) {
+  if (tabela.banco) return null;
   for (final (i, linha) in tabela.linhas.take(20).indexed) {
     if (_mesesDa(linha, contexto.hoje.year).length >= 3) return i;
   }
@@ -510,7 +613,8 @@ Map<int, DateTime> _mesesDa(List<Object?> linha, int ano) {
   final meses = <int, DateTime>{};
   for (final (i, celula) in linha.indexed) {
     final mes = switch (celula) {
-      final DateTime d => DateTime(d.year, d.month),
+      // Só o dia 1º: compra, vencimento e pagamento na mesma linha não são meses.
+      final DateTime d when d.day == 1 && d.hour == 0 => DateTime(d.year, d.month),
       final String s when s.length <= 20 => mesSozinho(s, ano),
       _ => null,
     };
