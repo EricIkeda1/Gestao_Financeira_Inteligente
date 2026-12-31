@@ -295,8 +295,7 @@ bool _condiz(Campo campo, int coluna, List<List<Object?>> corpo) {
 
 List<Object> _amostra(List<List<Object?>> corpo, int coluna) => [
   for (final linha in corpo.take(300))
-    if (coluna < linha.length)
-      if (linha[coluna] case final valor?) valor,
+    if (coluna < linha.length) ?linha[coluna],
 ];
 
 /// Sem títulos que ajudem, olha o que há em cada coluna.
