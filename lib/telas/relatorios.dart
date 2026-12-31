@@ -7,8 +7,12 @@ import '../widgets/comuns.dart';
 import '../widgets/filtros.dart';
 import '../widgets/graficos.dart';
 import '../widgets/icone_categoria.dart';
+import '../widgets/transicoes.dart';
 
 enum _Visao { geral, categorias, evolucao }
+
+typedef _Periodos = ({List<ResumoMes> lista, bool anual});
+typedef _Categorias = ({List<TotalCategoria> lista, Tipo tipo, DateTime mes, bool anual});
 
 class TelaRelatorios extends StatefulWidget {
   const TelaRelatorios({
@@ -56,127 +60,108 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
             },
           ),
           const SizedBox(height: 18),
-          switch (_visao) {
-            // Dois anos, para comparar o escolhido com o anterior.
-            _Visao.geral when _anual => Carregador<List<ResumoMes>>(
-              key: const ValueKey('geral-ano'),
-              chave: widget.mes.year,
-              buscar: () => context.repositorio.evolucao(DateTime(widget.mes.year, 12), 24),
-              construir: _geralDoAno,
+          TrocaSuave(
+            child: KeyedSubtree(
+              key: ValueKey(_visao),
+              child: switch (_visao) {
+                _Visao.geral => _carregar(5, _geral),
+                _Visao.categorias => _categorias(context),
+                _Visao.evolucao => _carregar(6, _evolucao),
+              },
             ),
-            _Visao.evolucao when _anual => Carregador<List<ResumoMes>>(
-              key: const ValueKey('evolucao-ano'),
-              chave: widget.mes.year,
-              buscar: () => context.repositorio.evolucaoAnual(widget.mes.year, 5),
-              construir: _evolucao,
-            ),
-            _Visao.geral => Carregador<List<ResumoMes>>(
-              key: const ValueKey('geral'),
-              chave: widget.mes,
-              buscar: () => context.repositorio.evolucao(widget.mes, 5),
-              construir: _geral,
-            ),
-            _Visao.categorias => _categorias(context),
-            _Visao.evolucao => Carregador<List<ResumoMes>>(
-              key: const ValueKey('evolucao'),
-              chave: widget.mes,
-              buscar: () => context.repositorio.evolucao(widget.mes, 6),
-              construir: _evolucao,
-            ),
-          },
+          ),
         ],
       ),
     ),
   );
 
-  Widget _geral(BuildContext context, List<ResumoMes> meses) {
+  /// Os últimos meses ou anos, terminando no escolhido. Trocar de período não
+  /// refaz a tela: as barras e os valores caminham até os novos.
+  Widget _carregar(int quantos, Widget Function(BuildContext, _Periodos) construir) {
+    final (mes, anual) = (widget.mes, _anual);
+    return Carregador<_Periodos>(
+      chave: (anual ? DateTime(mes.year) : mes, anual),
+      buscar: () async => (
+        anual: anual,
+        lista: anual
+            ? await context.repositorio.evolucaoAnual(mes.year, quantos)
+            : await context.repositorio.evolucao(mes, quantos),
+      ),
+      construir: construir,
+    );
+  }
+
+  Widget _geral(BuildContext context, _Periodos periodos) {
     final c = context.cores;
+    final f = context.formatos;
+    final (:lista, :anual) = periodos;
+    final atual = lista.last;
+    final anterior = lista[lista.length - 2];
+    final nomeDoAnterior = anual
+        ? '${anterior.mes.year}'
+        : f.mesAno(anterior.mes).toLowerCase();
+    final variacao = f.variacao(anterior.saldo, atual.saldo);
+    // No ano atual, os meses que ainda não chegaram não entram na média.
+    final hoje = context.agora;
+    final meses = atual.mes.year == hoje.year ? hoje.month : 12;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _RoscaComLegenda(resumo: meses.last),
+        _RoscaComLegenda(resumo: atual),
+        const SizedBox(height: 18),
+        _LinhaDeResumo(
+          nome: anual
+              ? context.t('Saldo do ano', 'Balance for the year')
+              : context.t('Saldo do mês', 'Balance for the month'),
+          centavos: atual.saldo,
+          cor: atual.saldo < 0 ? c.vermelhoTexto : c.verdeTexto,
+          detalhe: variacao == null
+              ? null
+              : context.t(
+                  '$variacao em relação a $nomeDoAnterior',
+                  '$variacao compared with $nomeDoAnterior',
+                ),
+        ),
+        AnimatedSize(
+          duration: duracaoPara(context),
+          curve: Curves.easeInOutCubic,
+          alignment: Alignment.topCenter,
+          child: !anual
+              ? const SizedBox(width: double.infinity)
+              : Column(
+                  children: [
+                    const Divider(),
+                    _LinhaDeResumo(
+                      nome: context.t('Média de receitas por mês', 'Average monthly income'),
+                      centavos: (atual.receitas / meses).round(),
+                    ),
+                    const Divider(),
+                    _LinhaDeResumo(
+                      nome: context.t('Média de despesas por mês', 'Average monthly expenses'),
+                      centavos: (atual.despesas / meses).round(),
+                    ),
+                  ],
+                ),
+        ),
         const SizedBox(height: 24),
         _Subtitulo(
-          context.t('Evolução mensal', 'Monthly trend'),
-          context.t('Receitas dos últimos 5 meses', 'Income over the last 5 months'),
+          anual
+              ? context.t('Evolução anual', 'Yearly trend')
+              : context.t('Evolução mensal', 'Monthly trend'),
+          anual
+              ? context.t('Receitas dos últimos 5 anos', 'Income over the last 5 years')
+              : context.t('Receitas dos últimos 5 meses', 'Income over the last 5 months'),
         ),
         const SizedBox(height: 12),
         BarrasMensais(
-          meses: meses,
+          meses: lista,
+          porAno: anual,
+          realcarUltimo: true,
           series: [
             SerieDeBarras(
               nome: context.t('Receitas', 'Income'),
               cor: c.barraGrafico,
               valor: (m) => m.receitas,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _geralDoAno(BuildContext context, List<ResumoMes> doisAnos) {
-    final c = context.cores;
-    final f = context.formatos;
-    ResumoMes somar(Iterable<ResumoMes> meses) => ResumoMes(
-      mes: meses.first.mes,
-      receitas: meses.fold(0, (s, m) => s + m.receitas),
-      despesas: meses.fold(0, (s, m) => s + m.despesas),
-    );
-    final anterior = somar(doisAnos.take(12));
-    final meses = doisAnos.skip(12).toList();
-    final ano = somar(meses);
-    // No ano atual, os meses que ainda não chegaram não entram na média.
-    final hoje = context.agora;
-    final decorridos = ano.mes.year == hoje.year ? hoje.month : 12;
-    final variacao = f.variacao(anterior.saldo, ano.saldo);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _RoscaComLegenda(resumo: ano),
-        const SizedBox(height: 18),
-        _LinhaDoAno(
-          nome: context.t('Saldo do ano', 'Balance for the year'),
-          valor: f.dinheiro(ano.saldo),
-          cor: ano.saldo < 0 ? c.vermelhoTexto : c.verdeTexto,
-          detalhe: variacao == null
-              ? null
-              : context.t(
-                  '$variacao em relação a ${anterior.mes.year}',
-                  '$variacao compared with ${anterior.mes.year}',
-                ),
-        ),
-        const Divider(),
-        _LinhaDoAno(
-          nome: context.t('Média de receitas por mês', 'Average monthly income'),
-          valor: f.dinheiro((ano.receitas / decorridos).round()),
-        ),
-        const Divider(),
-        _LinhaDoAno(
-          nome: context.t('Média de despesas por mês', 'Average monthly expenses'),
-          valor: f.dinheiro((ano.despesas / decorridos).round()),
-        ),
-        const SizedBox(height: 24),
-        _Subtitulo(
-          context.t('Mês a mês', 'Month by month'),
-          context.t(
-            'Receitas e despesas de ${ano.mes.year}',
-            'Income and expenses in ${ano.mes.year}',
-          ),
-        ),
-        const SizedBox(height: 12),
-        BarrasMensais(
-          meses: meses,
-          series: [
-            SerieDeBarras(
-              nome: context.t('Receitas', 'Income'),
-              cor: c.verde,
-              valor: (m) => m.receitas,
-            ),
-            SerieDeBarras(
-              nome: context.t('Despesas', 'Expenses'),
-              cor: c.rosa,
-              valor: (m) => m.despesas,
             ),
           ],
         ),
@@ -196,48 +181,65 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
         aoEscolher: (t) => setState(() => _tipo = t),
       ),
       const SizedBox(height: 12),
-      Carregador<List<TotalCategoria>>(
-        key: ValueKey((_tipo, _anual)),
-        chave: _anual ? widget.mes.year : widget.mes,
-        buscar: () => _anual
-            ? context.repositorio.porCategoria(DateTime(widget.mes.year), _tipo, meses: 12)
-            : context.repositorio.porCategoria(widget.mes, _tipo),
-        construir: (context, totais) {
-          if (totais.isEmpty) {
-            return Recado(
-              icone: Icons.pie_chart_outline_rounded,
-              texto: _anual
-                  ? context.t('Nada lançado neste ano.', 'Nothing added this year.')
-                  : context.t('Nada lançado neste mês.', 'Nothing added this month.'),
-            );
-          }
-          final soma = totais.fold(0, (s, t) => s + t.centavos);
-          return Column(
-            children: [
-              for (final t in totais)
-                _BarraDaCategoria(
-                  total: t,
-                  soma: soma,
-                  maior: totais.first.centavos,
-                  cor: _tipo == Tipo.receita ? context.cores.verde : context.cores.rosa,
-                ),
-            ],
-          );
-        },
-      ),
+      _carregarCategorias(),
     ],
   );
 
-  Widget _evolucao(BuildContext context, List<ResumoMes> meses) {
+  Widget _carregarCategorias() {
+    final (tipo, anual) = (_tipo, _anual);
+    final mes = anual ? DateTime(widget.mes.year) : widget.mes;
+    return Carregador<_Categorias>(
+      chave: (tipo, mes, anual),
+      buscar: () async => (
+        lista: await context.repositorio.porCategoria(mes, tipo, meses: anual ? 12 : 1),
+        tipo: tipo,
+        mes: mes,
+        anual: anual,
+      ),
+      construir: (context, dados) => TrocaSuave(
+        child: KeyedSubtree(
+          key: ValueKey((dados.tipo, dados.mes, dados.anual)),
+          child: _listaDeCategorias(context, dados),
+        ),
+      ),
+    );
+  }
+
+  Widget _listaDeCategorias(BuildContext context, _Categorias dados) {
+    final totais = dados.lista;
+    if (totais.isEmpty) {
+      return Recado(
+        icone: Icons.pie_chart_outline_rounded,
+        texto: dados.anual
+            ? context.t('Nada lançado neste ano.', 'Nothing added this year.')
+            : context.t('Nada lançado neste mês.', 'Nothing added this month.'),
+      );
+    }
+    final soma = totais.fold(0, (s, t) => s + t.centavos);
+    return Column(
+      children: [
+        for (final t in totais)
+          _BarraDaCategoria(
+            total: t,
+            soma: soma,
+            maior: totais.first.centavos,
+            cor: dados.tipo == Tipo.receita ? context.cores.verde : context.cores.rosa,
+          ),
+      ],
+    );
+  }
+
+  Widget _evolucao(BuildContext context, _Periodos periodos) {
     final c = context.cores;
     final f = context.formatos;
+    final (lista: meses, :anual) = periodos;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Subtitulo(
           context.t('Receitas e despesas', 'Income and expenses'),
-          _anual
-              ? context.t('Últimos 5 anos', 'Last 5 years')
+          anual
+              ? context.t('Últimos 6 anos', 'Last 6 years')
               : context.t('Últimos 6 meses', 'Last 6 months'),
         ),
         const SizedBox(height: 8),
@@ -252,7 +254,7 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
         BarrasMensais(
           meses: meses,
           altura: 210,
-          porAno: _anual,
+          porAno: anual,
           series: [
             SerieDeBarras(
               nome: context.t('Receitas', 'Income'),
@@ -268,7 +270,7 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
         ),
         const SizedBox(height: 20),
         Text(
-          _anual
+          anual
               ? context.t('Saldo de cada ano', 'Balance by year')
               : context.t('Saldo de cada mês', 'Balance by month'),
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
@@ -279,10 +281,10 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
               children: [
-                Expanded(child: Text(_anual ? '${m.mes.year}' : f.mesAno(m.mes))),
-                Text(
-                  f.dinheiro(m.saldo),
-                  style: TextStyle(
+                Expanded(child: Text(anual ? '${m.mes.year}' : f.mesAno(m.mes))),
+                DinheiroSuave(
+                  m.saldo,
+                  estilo: TextStyle(
                     fontWeight: FontWeight.w600,
                     color: m.saldo < 0 ? c.vermelhoTexto : c.verdeTexto,
                   ),
@@ -320,14 +322,14 @@ class _RoscaComLegenda extends StatelessWidget {
               _Legenda(
                 cor: c.verde,
                 nome: context.t('Receitas', 'Income'),
-                valor: f.dinheiro(resumo.receitas),
+                centavos: resumo.receitas,
                 parte: f.porcentagem(resumo.receitas, resumo.total),
               ),
               const SizedBox(height: 14),
               _Legenda(
                 cor: c.rosa,
                 nome: context.t('Despesas', 'Expenses'),
-                valor: f.dinheiro(resumo.despesas),
+                centavos: resumo.despesas,
                 parte: f.porcentagem(resumo.despesas, resumo.total),
               ),
             ],
@@ -338,10 +340,10 @@ class _RoscaComLegenda extends StatelessWidget {
   }
 }
 
-class _LinhaDoAno extends StatelessWidget {
-  const _LinhaDoAno({required this.nome, required this.valor, this.detalhe, this.cor});
+class _LinhaDeResumo extends StatelessWidget {
+  const _LinhaDeResumo({required this.nome, required this.centavos, this.detalhe, this.cor});
   final String nome;
-  final String valor;
+  final int centavos;
   final String? detalhe;
   final Color? cor;
 
@@ -371,7 +373,10 @@ class _LinhaDoAno extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
-              child: Text(valor, style: TextStyle(fontWeight: FontWeight.w700, color: cor)),
+              child: DinheiroSuave(
+                centavos,
+                estilo: TextStyle(fontWeight: FontWeight.w700, color: cor),
+              ),
             ),
           ),
         ],
@@ -415,11 +420,16 @@ class _Ponto extends StatelessWidget {
 }
 
 class _Legenda extends StatelessWidget {
-  const _Legenda({required this.cor, required this.nome, required this.valor, required this.parte});
+  const _Legenda({
+    required this.cor,
+    required this.nome,
+    required this.centavos,
+    required this.parte,
+  });
 
   final Color cor;
   final String nome;
-  final String valor;
+  final int centavos;
   final String parte;
 
   @override
@@ -432,7 +442,7 @@ class _Legenda extends StatelessWidget {
           padding: const EdgeInsets.only(left: 20, top: 2),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(valor, style: const TextStyle(fontWeight: FontWeight.w600)),
+            child: DinheiroSuave(centavos, estilo: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ),
         Padding(
@@ -500,11 +510,14 @@ class _BarraDaCategoria extends StatelessWidget {
                   const SizedBox(height: 7),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: total.centavos / maior,
-                      minHeight: 8,
-                      color: cor,
-                      backgroundColor: c.campo,
+                    child: NumeroSuave(
+                      valor: total.centavos / maior,
+                      construir: (context, parte) => LinearProgressIndicator(
+                        value: parte,
+                        minHeight: 8,
+                        color: cor,
+                        backgroundColor: c.campo,
+                      ),
                     ),
                   ),
                 ],

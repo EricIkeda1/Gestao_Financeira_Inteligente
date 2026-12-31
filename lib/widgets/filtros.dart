@@ -255,15 +255,17 @@ class _FolhaDePeriodoState extends State<_FolhaDePeriodo> {
             ),
           ),
           const SizedBox(height: 12),
-          if (_anual)
-            _anos(context)
-          else
-            GradeDeMeses(
-              atual: widget.atual.mes,
-              // Vindo do ano inteiro, nenhum mês está escolhido ainda.
-              marcar: !widget.atual.anual,
-              aoEscolher: (mes) => Navigator.pop(context, (mes: mes, anual: false)),
-            ),
+          TrocaSuave(
+            child: _anual
+                ? KeyedSubtree(key: const ValueKey('anos'), child: _anos(context))
+                : GradeDeMeses(
+                    key: const ValueKey('meses'),
+                    atual: widget.atual.mes,
+                    // Vindo do ano inteiro, nenhum mês está escolhido ainda.
+                    marcar: !widget.atual.anual,
+                    aoEscolher: (mes) => Navigator.pop(context, (mes: mes, anual: false)),
+                  ),
+          ),
         ],
       ),
     ),

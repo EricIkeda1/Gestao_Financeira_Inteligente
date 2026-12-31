@@ -199,3 +199,54 @@ class _EntradaSuaveState extends State<EntradaSuave> with SingleTickerProviderSt
     ),
   );
 }
+
+const _duracaoDosGraficos = Duration(milliseconds: 600);
+
+/// Leva um número do gráfico do valor antigo ao novo. Na primeira vez, sai de
+/// [inicio].
+class NumeroSuave extends StatelessWidget {
+  const NumeroSuave({super.key, required this.valor, required this.construir, this.inicio = 0});
+
+  final double valor;
+  final double inicio;
+  final Widget Function(BuildContext context, double valor) construir;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: inicio, end: valor),
+    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : _duracaoDosGraficos,
+    curve: Curves.easeOutCubic,
+    builder: (context, valor, _) => construir(context, valor),
+  );
+}
+
+/// Troca o conteúdo com um leve deslize. Cada conteúdo precisa de uma chave.
+class TrocaSuave extends StatelessWidget {
+  const TrocaSuave({
+    super.key,
+    required this.child,
+    this.desvio = const Offset(.04, 0),
+    this.alinhamento = Alignment.topCenter,
+  });
+
+  final Widget child;
+  final Offset desvio;
+  final Alignment alinhamento;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: duracaoPara(context),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    layoutBuilder: (atual, anteriores) =>
+        Stack(alignment: alinhamento, children: [...anteriores, ?atual]),
+    transitionBuilder: (filho, animacao) => FadeTransition(
+      opacity: animacao,
+      child: SlideTransition(
+        position: animacao.drive(Tween(begin: desvio, end: Offset.zero)),
+        child: filho,
+      ),
+    ),
+    child: child,
+  );
+}

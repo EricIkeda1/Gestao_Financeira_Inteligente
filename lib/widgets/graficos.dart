@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../dados/modelos.dart';
 import '../escopo.dart';
 import '../tema.dart';
+import 'transicoes.dart';
 
 /// Rosca de receitas e despesas.
 class Rosca extends StatelessWidget {
@@ -15,55 +16,70 @@ class Rosca extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.cores;
+    final total = resumo.total;
     return SizedBox.square(
       dimension: tamanho,
-      child: CustomPaint(
-        painter: _PintorDaRosca(
-          receitas: resumo.receitas,
-          despesas: resumo.despesas,
-          verde: c.verde,
-          rosa: c.rosa,
-          vazio: c.linha,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(26),
-          child: Center(
-            child: FittedBox(
-              child: Column(
-                children: [
-                  Text(
-                    context.formatos.dinheiro(resumo.receitas),
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    context.t('Receitas', 'Income'),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                  ),
-                ],
-              ),
+      // A volta se completa ao abrir; depois, só a divisão entre as cores muda.
+      child: NumeroSuave(
+        valor: 1,
+        construir: (context, volta) => NumeroSuave(
+          valor: total == 0 ? 0 : resumo.despesas / total,
+          construir: (context, parte) => CustomPaint(
+            painter: _PintorDaRosca(
+              parteDespesas: parte,
+              volta: volta,
+              verde: c.verde,
+              rosa: c.rosa,
+              vazio: total == 0 ? c.linha : null,
             ),
+            child: _centro(context),
           ),
         ),
       ),
     );
   }
+
+  Widget _centro(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(26),
+    child: Center(
+      child: FittedBox(
+        child: Column(
+          children: [
+            DinheiroSuave(
+              resumo.receitas,
+              estilo: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              context.t('Receitas', 'Income'),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _PintorDaRosca extends CustomPainter {
   const _PintorDaRosca({
-    required this.receitas,
-    required this.despesas,
+    required this.parteDespesas,
+    required this.volta,
     required this.verde,
     required this.rosa,
     required this.vazio,
   });
 
-  final int receitas;
-  final int despesas;
+  /// De 0 a 1; o resto são receitas.
+  final double parteDespesas;
+
+  /// Quanto do círculo já foi desenhado, de 0 a 1.
+  final double volta;
   final Color verde;
   final Color rosa;
-  final Color vazio;
+
+  /// Cor do círculo quando não há nada no período.
+  final Color? vazio;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -72,32 +88,46 @@ class _PintorDaRosca extends CustomPainter {
     final pincel = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = espessura;
-    final total = receitas + despesas;
-    if (total == 0) {
-      canvas.drawArc(area, 0, 2 * math.pi, false, pincel..color = vazio);
+    final circulo = 2 * math.pi * volta;
+    if (vazio case final vazio?) {
+      canvas.drawArc(area, 0, circulo, false, pincel..color = vazio);
       return;
     }
     // Despesas começam às 3 horas; receitas completam a volta.
-    final parteDespesas = 2 * math.pi * despesas / total;
-    final folga = receitas > 0 && despesas > 0 ? .03 : 0.0;
-    void arco(double inicio, double angulo, Color cor) => canvas.drawArc(
-      area,
-      inicio + folga / 2,
-      math.max(angulo - folga, .01),
-      false,
-      pincel..color = cor,
-    );
-    if (despesas > 0) arco(0, parteDespesas, rosa);
-    if (receitas > 0) arco(parteDespesas, 2 * math.pi - parteDespesas, verde);
+    final despesas = circulo * parteDespesas;
+    final receitas = circulo - despesas;
+    final folga = despesas > .03 && receitas > .03 ? .03 : 0.0;
+    void arco(double inicio, double angulo, Color cor) {
+      if (angulo <= folga) return;
+      canvas.drawArc(area, inicio + folga / 2, angulo - folga, false, pincel..color = cor);
+    }
+
+    arco(0, despesas, rosa);
+    arco(despesas, receitas, verde);
   }
 
   @override
   bool shouldRepaint(_PintorDaRosca a) =>
-      a.receitas != receitas ||
-      a.despesas != despesas ||
+      a.parteDespesas != parteDespesas ||
+      a.volta != volta ||
       a.verde != verde ||
       a.rosa != rosa ||
       a.vazio != vazio;
+}
+
+/// Valor em dinheiro que corre até o novo número quando muda.
+class DinheiroSuave extends StatelessWidget {
+  const DinheiroSuave(this.centavos, {super.key, this.estilo});
+  final int centavos;
+  final TextStyle? estilo;
+
+  @override
+  Widget build(BuildContext context) => NumeroSuave(
+    inicio: centavos.toDouble(),
+    valor: centavos.toDouble(),
+    construir: (context, valor) =>
+        Text(context.formatos.dinheiro(valor.round()), style: estilo),
+  );
 }
 
 class SerieDeBarras {
@@ -115,6 +145,7 @@ class BarrasMensais extends StatefulWidget {
     required this.series,
     this.altura = 180,
     this.porAno = false,
+    this.realcarUltimo = false,
   });
 
   final List<ResumoMes> meses;
@@ -123,6 +154,9 @@ class BarrasMensais extends StatefulWidget {
 
   /// Cada coluna é um ano, e não um mês.
   final bool porAno;
+
+  /// Deixa mais forte a última coluna, que é o período escolhido no filtro.
+  final bool realcarUltimo;
 
   @override
   State<BarrasMensais> createState() => _BarrasMensaisState();
@@ -206,18 +240,26 @@ class _BarrasMensaisState extends State<BarrasMensais> {
                                     for (final s in widget.series)
                                       // Com 12 meses, as barras afinam para caber.
                                       Flexible(
-                                        child: Container(
-                                          constraints: BoxConstraints(
-                                            maxWidth: widget.series.length == 1 ? 26 : 13,
-                                          ),
-                                          height: alturaBarras * s.valor(m) / topo,
-                                          margin: const EdgeInsets.symmetric(horizontal: 1),
-                                          decoration: BoxDecoration(
-                                            color: tocado == null || tocado == i
-                                                ? s.cor
-                                                : s.cor.withValues(alpha: .4),
-                                            borderRadius: const BorderRadius.vertical(
-                                              top: Radius.circular(3),
+                                        child: NumeroSuave(
+                                          valor: s.valor(m) / topo,
+                                          construir: (context, parte) => Container(
+                                            constraints: BoxConstraints(
+                                              maxWidth: widget.series.length == 1 ? 26 : 13,
+                                            ),
+                                            height: alturaBarras * parte,
+                                            margin: const EdgeInsets.symmetric(horizontal: 1),
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  (tocado ??
+                                                          (widget.realcarUltimo
+                                                              ? widget.meses.length - 1
+                                                              : i)) ==
+                                                      i
+                                                  ? s.cor
+                                                  : s.cor.withValues(alpha: .4),
+                                              borderRadius: const BorderRadius.vertical(
+                                                top: Radius.circular(3),
+                                              ),
                                             ),
                                           ),
                                         ),

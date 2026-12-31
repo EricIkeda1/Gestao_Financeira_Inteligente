@@ -168,13 +168,16 @@ void main() {
     await tester.tap(find.text('2025'));
     await tester.pumpAndSettle();
     expect(find.text('Por ano'), findsNothing);
-    expect(find.text('2025'), findsOneWidget);
+    expect(find.text('2025'), findsWidgets);
     // Receitas e despesas de julho a novembro.
     expect(find.text(rs('26.495,00')), findsWidgets);
     expect(find.text(rs('11.060,00')), findsOneWidget);
     expect(find.text(rs('15.435,00')), findsOneWidget);
     expect(find.text(rs('1.005,45')), findsOneWidget, reason: 'despesas divididas por 11 meses');
-    expect(find.text('Dez'), findsOneWidget);
+    // Com o ano escolhido, o gráfico mostra anos, e não meses.
+    expect(find.text('Evolução anual'), findsOneWidget);
+    expect(find.text('2021'), findsOneWidget);
+    expect(find.text('Nov'), findsNothing);
 
     await tester.tap(find.text('Categorias'));
     await tester.pumpAndSettle();
@@ -199,6 +202,22 @@ void main() {
     await tester.tap(find.byTooltip('Mês anterior'));
     await tester.pumpAndSettle();
     expect(find.text('Fevereiro 2024'), findsWidgets);
+  });
+
+  testWidgets('trocar de período anima o gráfico até os novos valores', (tester) async {
+    await abrirApp(tester);
+    await tester.tap(find.text('Relatórios').last);
+    await tester.pumpAndSettle();
+    expect(find.text(rs('7.495,00')), findsWidgets);
+    await tester.tap(find.byTooltip('Mês anterior'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    // No meio do caminho: nem o valor antigo, nem o novo.
+    expect(find.text(rs('7.495,00')), findsNothing);
+    expect(find.text(rs('6.100,00')), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text(rs('6.100,00')), findsWidgets);
+    expect(find.text('Saldo do mês'), findsOneWidget);
   });
 
   testWidgets('Opções: idioma, moeda e sair', (tester) async {

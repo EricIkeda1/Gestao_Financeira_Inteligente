@@ -4,6 +4,7 @@ import '../dados/modelos.dart';
 import '../dados/repositorio.dart';
 import '../escopo.dart';
 import '../tema.dart';
+import 'transicoes.dart';
 
 const margem = 20.0;
 
@@ -297,9 +298,14 @@ class SeletorComSetas extends StatelessWidget {
                         children: [
                           const Icon(Icons.calendar_today_outlined, size: 18),
                           const SizedBox(width: 10),
-                          Text(
-                            texto,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                          TrocaSuave(
+                            desvio: const Offset(0, .35),
+                            alinhamento: Alignment.center,
+                            child: Text(
+                              texto,
+                              key: ValueKey(texto),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            ),
                           ),
                           const SizedBox(width: 6),
                           const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
