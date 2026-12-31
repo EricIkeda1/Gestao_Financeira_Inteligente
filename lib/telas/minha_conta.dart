@@ -91,15 +91,12 @@ class TelaMinhaConta extends StatelessWidget {
   Widget _linhaDoPlano(BuildContext context) {
     final assinatura = context.repositorio.assinatura;
     final plano = planoDaConta(context);
-    final data = assinatura == null ? '' : context.formatos.dataCompleta(assinatura.validaAte);
     return ItemOpcao(
       marca: Coroa(cor: context.cores.destaque, tamanho: 28),
       nome: context.t('Plano', 'Plan'),
       detalhe: assinatura == null
           ? plano
-          : assinatura.cancelada || assinatura.deTeste
-          ? context.t('$plano\nVale até $data', '$plano\nValid until $data')
-          : context.t('$plano\nRenovação: $data', '$plano\nRenews: $data'),
+          : '$plano\n${validadeDaAssinatura(context, assinatura)}',
       aoTocar: () => Navigator.push(
         context,
         MaterialPageRoute<void>(

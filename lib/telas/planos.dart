@@ -383,6 +383,15 @@ String planoDaConta(BuildContext context) {
       : context.t('$nome (ativo)', '$nome (active)');
 }
 
+/// "Vale até 31/Dez/2027", "Renovação: 23/Dez/2025" ou "Permanente".
+String validadeDaAssinatura(BuildContext context, Assinatura a) {
+  if (a.permanente) return context.t('Permanente', 'Lifetime');
+  final data = context.formatos.dataCompleta(a.validaAte);
+  return a.cancelada || a.deTeste
+      ? context.t('Vale até $data', 'Valid until $data')
+      : context.t('Renovação: $data', 'Renews: $data');
+}
+
 /// "PRO Família", "PRO Individual" ou "Gratuito".
 String nomeDoPlano(BuildContext context, String? id) => switch (id) {
   'familia' => context.t('PRO Família', 'PRO Family'),

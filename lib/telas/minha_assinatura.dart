@@ -107,7 +107,6 @@ class TelaMinhaAssinatura extends StatelessWidget {
 
   Widget _conteudo(BuildContext context, Assinatura a) {
     final c = context.cores;
-    final data = context.formatos.dataCompleta(a.validaAte);
     return ListView(
       padding: const EdgeInsets.fromLTRB(margem, 8, margem, 24),
       children: [
@@ -138,14 +137,14 @@ class TelaMinhaAssinatura extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      a.cancelada || a.deTeste
-                          ? context.t('Vale até $data', 'Valid until $data')
-                          : context.t('Renovação: $data', 'Renews: $data'),
+                      validadeDaAssinatura(context, a),
                       style: const TextStyle(fontSize: 13),
                     ),
                     if (a.deTeste)
                       Text(
-                        context.t('Teste, sem cobrança', 'Test, not charged'),
+                        a.permanente
+                            ? context.t('Sem cobrança', 'Not charged')
+                            : context.t('Teste, sem cobrança', 'Test, not charged'),
                         style: TextStyle(fontSize: 13, color: c.textoSuave),
                       ),
                   ],
@@ -194,7 +193,7 @@ class TelaMinhaAssinatura extends StatelessWidget {
           aoTocar: () => _restaurar(context),
           ultimo: true,
         ),
-        if (!a.cancelada)
+        if (!a.cancelada && !a.permanente)
           ItemOpcao(
             estilo: EstiloItem.perigo,
             icone: Icons.close_rounded,

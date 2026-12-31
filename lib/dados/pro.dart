@@ -137,6 +137,9 @@ class Assinatura {
 
   bool get familia => planoId == 'familia';
 
+  /// Dada de presente no banco, com validade em 2099.
+  bool get permanente => validaAte.year >= 2090;
+
   /// Identifica esta contratação, para comemorar uma vez só.
   String get chave => '$planoId ${inicio.toUtc().toIso8601String()}';
 }

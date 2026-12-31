@@ -373,13 +373,13 @@ class RepositorioFalso extends Repositorio {
 
   Papel? papelDoConvite;
 
-  void assinarFamilia() => assinatura = Assinatura(
+  void assinarFamilia({DateTime? validaAte}) => assinatura = Assinatura(
     planoId: 'familia',
     periodo: Periodo.mensal,
     cancelada: false,
     deTeste: true,
     inicio: DateTime(2025, 11, 23),
-    validaAte: DateTime(2025, 12, 23),
+    validaAte: validaAte ?? DateTime(2025, 12, 23),
   );
 
   @override

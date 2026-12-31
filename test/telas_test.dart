@@ -466,6 +466,16 @@ void main() {
     expect(find.text('Seu app está atualizado'), findsOneWidget);
   });
 
+  testWidgets('plano permanente não mostra data nem cancelamento', (tester) async {
+    final repo = RepositorioFalso()..assinarFamilia(validaAte: DateTime(2099, 12, 31));
+    await abrirApp(tester, repositorio: repo);
+    await tester.tap(find.text('Gerenciar assinatura'));
+    await tester.pumpAndSettle();
+    expect(find.text('Permanente'), findsOneWidget);
+    expect(find.text('Alterar plano'), findsOneWidget);
+    expect(find.text('Cancelar assinatura'), findsNothing);
+  });
+
   testWidgets('importa uma planilha, evita repetidos e desfaz', (tester) async {
     final repo = await abrirApp(tester);
     final antes = repo.itens.length;
