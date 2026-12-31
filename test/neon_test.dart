@@ -145,6 +145,27 @@ void main() {
       expect(cofre.valor, isNot(contains('senha')));
     });
 
+    test('conferir a senha não troca a sessão, e senha errada é explicada', () async {
+      final cofre = CofreFalso(jsonEncode({'cookie': _cookie, 'nome': 'E', 'email': 'e@e.co'}));
+      final sessao = Sessao(
+        cofre: cofre,
+        cliente: MockClient((r) async {
+          final certa = (jsonDecode(r.body) as Map)['password'] == 'certa';
+          return certa
+              ? _json({'user': <String, Object>{}}, 200, {'set-cookie': 'x.session_token=outro'})
+              : _json({'code': 'INVALID_EMAIL_OR_PASSWORD'}, 401);
+        }),
+      );
+      await sessao.iniciar();
+      await expectLater(sessao.conferirSenha('errada'), _falha(Falha.senhaAtual));
+      await sessao.conferirSenha('certa');
+      expect(cofre.valor, contains(_cookie));
+      expect(sessao.estado, EstadoSessao.dentro);
+      await sessao.esquecer();
+      expect(sessao.estado, EstadoSessao.fora);
+      expect(cofre.valor, isNull);
+    });
+
     test('traduz erros do login', () async {
       Future<void> tentar(int status, String codigo) => Sessao(
         cofre: CofreFalso(),

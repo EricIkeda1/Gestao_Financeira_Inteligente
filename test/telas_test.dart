@@ -267,6 +267,42 @@ void main() {
     expect(find.text('Use pelo menos 8 caracteres.'), findsOneWidget);
   });
 
+  testWidgets('Deletar conta exige confirmação e senha, e volta ao login', (tester) async {
+    final repo = await abrirApp(tester);
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Minha conta'), 200);
+    await tester.ensureVisible(find.text('Minha conta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Minha conta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deletar conta'));
+    await tester.pumpAndSettle();
+
+    final deletar = find.widgetWithText(FilledButton, 'Deletar para sempre');
+    expect(tester.widget<FilledButton>(deletar).onPressed, isNull);
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(deletar);
+    await tester.pumpAndSettle();
+    expect(find.text('Digite sua senha.'), findsOneWidget);
+    expect(repo.usuarioExcluido, isFalse);
+
+    await tester.enterText(find.byType(TextField), 'segredo123');
+    repo.falharCom = const ErroApp(Falha.semConexao);
+    await tester.tap(deletar);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sem conexão'), findsOneWidget);
+    expect(repo.usuarioExcluido, isFalse);
+
+    repo.falharCom = null;
+    await tester.tap(deletar);
+    await tester.pumpAndSettle();
+    expect(repo.usuarioExcluido, isTrue);
+    expect(find.text('Entre na sua conta'), findsOneWidget);
+    expect(find.text('Conta deletada.'), findsOneWidget);
+  });
+
   testWidgets('erro ao carregar oferece nova tentativa', (tester) async {
     final repo = RepositorioFalso()..falharCom = const ErroApp(Falha.semConexao);
     await abrirApp(tester, repositorio: repo);

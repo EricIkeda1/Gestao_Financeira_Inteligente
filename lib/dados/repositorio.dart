@@ -47,6 +47,9 @@ abstract class Repositorio extends ChangeNotifier {
   });
   Future<void> excluirTransferencia(String id);
 
+  /// Apaga o usuário e todos os dados dele. Não tem volta.
+  Future<void> excluirUsuario();
+
   void atualizar() => notifyListeners();
 }
 
@@ -251,6 +254,11 @@ class RepositorioNeon extends Repositorio {
 
   @override
   Future<void> excluirTransferencia(String id) => _excluir('/transferencias', id);
+
+  @override
+  Future<void> excluirUsuario() async {
+    await _chamar('POST', '/rpc/excluir_minha_conta', corpo: const {});
+  }
 
   Future<void> _excluir(String caminho, String id) async {
     await _chamar('DELETE', caminho, consulta: {'id': 'eq.$id'});

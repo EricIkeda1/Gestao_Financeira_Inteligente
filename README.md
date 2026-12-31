@@ -13,7 +13,7 @@ App em Flutter para controlar receitas e despesas, com banco de dados Neon (Post
 - **Movimentos**: agrupados por dia, com busca e filtros por tipo, mês e categoria.
 - **Relatórios**: visão geral, gastos por categoria e evolução mensal.
 - **Opções**: categorias, moeda, data e hora, transferências entre contas, tema, cor, idioma, avisos,
-  planos e minha conta (nome e senha).
+  planos e minha conta (nome, senha e exclusão).
 - **Login** por e-mail e senha. Cada pessoa vê só os próprios dados.
 
 ## Como rodar
@@ -60,7 +60,7 @@ app nem neste repositório.
 Para usar outro projeto do Neon:
 
 1. Ative o Neon Auth e a Data API no projeto.
-2. Rode `banco/001_estrutura.sql` e depois `banco/002_otimizacao.sql` no SQL Editor.
+2. Rode os arquivos da pasta `banco` no SQL Editor, na ordem dos números.
 3. Na página da Data API, clique em **Refresh schema cache**.
 4. Copie `neon.example.json` para `neon.json`, preencha os endereços e rode
    `flutter run --dart-define-from-file=neon.json`.

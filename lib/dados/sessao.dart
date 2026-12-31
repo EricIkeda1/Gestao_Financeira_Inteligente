@@ -139,6 +139,19 @@ class Sessao extends ChangeNotifier {
     }
   }
 
+  /// Confirma que quem está com o aparelho sabe a senha.
+  Future<void> conferirSenha(String senha) async {
+    try {
+      await _enviar('/sign-in/email', {'email': _email, 'password': senha});
+    } on ErroApp catch (erro) {
+      if (erro.falha == Falha.credenciais) throw const ErroApp(Falha.senhaAtual);
+      rethrow;
+    }
+  }
+
+  /// Volta ao login sem avisar o servidor: a conta já não existe lá.
+  Future<void> esquecer() => _encerrar();
+
   Future<void> sair() async {
     final cookie = _cookie;
     await _encerrar();

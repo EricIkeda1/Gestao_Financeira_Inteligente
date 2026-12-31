@@ -257,6 +257,14 @@ class RepositorioFalso extends Repositorio {
     notifyListeners();
   }
 
+  bool usuarioExcluido = false;
+
+  @override
+  Future<void> excluirUsuario() async {
+    _verificar();
+    usuarioExcluido = true;
+  }
+
   @override
   Future<void> excluirTransferencia(String id) async {
     _transferencias.removeWhere((t) => t.id == id);

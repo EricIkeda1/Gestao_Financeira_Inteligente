@@ -68,6 +68,16 @@ class TelaMinhaConta extends StatelessWidget {
                 aoTocar: () => _abrir(context, const _FolhaSenha()),
                 ultimo: true,
               ),
+              ItemOpcao(
+                estilo: EstiloItem.perigo,
+                icone: Icons.delete_forever_outlined,
+                nome: context.t('Deletar conta', 'Delete account'),
+                detalhe: context.t(
+                  'Apaga sua conta e todos os lançamentos.',
+                  'Deletes your account and all entries.',
+                ),
+                aoTocar: () => _abrir(context, const _FolhaDeletar()),
+              ),
             ],
           ),
         ),
@@ -245,4 +255,113 @@ class _FolhaSenhaState extends State<_FolhaSenha> {
       ),
     ],
   );
+}
+
+class _FolhaDeletar extends StatefulWidget {
+  const _FolhaDeletar();
+
+  @override
+  State<_FolhaDeletar> createState() => _FolhaDeletarState();
+}
+
+class _FolhaDeletarState extends State<_FolhaDeletar> {
+  final _senha = TextEditingController();
+  String? _erro;
+  bool _entendi = false;
+  bool _ocupado = false;
+
+  @override
+  void dispose() {
+    _senha.dispose();
+    super.dispose();
+  }
+
+  Future<void> _deletar() async {
+    if (_senha.text.isEmpty) {
+      setState(() => _erro = context.t('Digite sua senha.', 'Enter your password.'));
+      return;
+    }
+    setState(() {
+      _erro = null;
+      _ocupado = true;
+    });
+    final sessao = context.sessao;
+    final repositorio = context.repositorio;
+    // Ao terminar, o app volta ao login e esta folha já não existe.
+    final avisos = ScaffoldMessenger.of(context);
+    final sucesso = context.t('Conta deletada.', 'Account deleted.');
+    try {
+      await sessao.conferirSenha(_senha.text);
+      await repositorio.excluirUsuario();
+      await sessao.esquecer();
+      avisos.showSnackBar(SnackBar(content: Text(sucesso)));
+    } catch (erro) {
+      if (!mounted) return;
+      setState(() {
+        _ocupado = false;
+        _erro = explicarErro(context, erro);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    return FolhaFormulario(
+      titulo: context.t('Deletar conta', 'Delete account'),
+      filhos: [
+        Text(
+          context.t(
+            'Seu login, lançamentos, categorias, contas e transferências serão apagados '
+                'para sempre. Não dá para desfazer.',
+            'Your login, entries, categories, accounts and transfers will be deleted '
+                'forever. This cannot be undone.',
+          ),
+          style: const TextStyle(height: 1.45),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _senha,
+          obscureText: true,
+          maxLength: 128,
+          autofillHints: const [AutofillHints.password],
+          decoration: InputDecoration(
+            labelText: context.t('Sua senha', 'Your password'),
+            counterText: '',
+            errorText: _erro,
+          ),
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(
+            context.t(
+              'Entendo que vou perder todos os meus dados',
+              'I understand I will lose all my data',
+            ),
+          ),
+          value: _entendi,
+          onChanged: _ocupado ? null : (v) => setState(() => _entendi = v ?? false),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: c.escuro ? c.erro : const Color(0xFFC00707),
+            foregroundColor: c.escuro ? Cores.sobreVivo : Colors.white,
+          ),
+          onPressed: _entendi && !_ocupado ? _deletar : null,
+          child: Text(
+            _ocupado
+                ? context.t('Deletando...', 'Deleting...')
+                : context.t('Deletar para sempre', 'Delete forever'),
+          ),
+        ),
+        const SizedBox(height: 4),
+        TextButton(
+          onPressed: _ocupado ? null : () => Navigator.pop(context),
+          child: Text(context.t('Cancelar', 'Cancel')),
+        ),
+      ],
+    );
+  }
 }
