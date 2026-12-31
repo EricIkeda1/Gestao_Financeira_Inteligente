@@ -49,9 +49,11 @@ void main() {
       await tester.tap(find.text('Mais'));
       await tester.pumpAndSettle();
       await foto('5_opcoes');
-      await tester.drag(find.text('Aparência'), const Offset(0, -600));
+      await tester.drag(find.byType(ListView).last, const Offset(0, -900));
       await tester.pumpAndSettle();
       await foto('5b_opcoes_fim');
+      await tester.ensureVisible(find.text('Planos e assinatura'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Planos e assinatura'));
       await tester.pumpAndSettle();
       await foto('9_planos');
@@ -66,6 +68,8 @@ void main() {
       await tester.tap(find.byTooltip('Voltar').last);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Voltar').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Minha conta'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Minha conta'));
       await tester.pumpAndSettle();

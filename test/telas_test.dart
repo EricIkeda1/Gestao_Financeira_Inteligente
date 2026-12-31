@@ -247,6 +247,7 @@ void main() {
     await abrirApp(tester);
     await tester.tap(find.text('Mais'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Planos e assinatura'), 200);
     expect(find.text('Assinatura'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Planos e assinatura'));
