@@ -40,8 +40,8 @@ class TelaOpcoes extends StatelessWidget {
           builder: (context, _) => ListView(
             padding: const EdgeInsets.fromLTRB(margem, 4, margem, 24),
             children: [
+              SecaoOpcoes(context.t('Dados', 'Data')),
               ItemOpcao(
-                estilo: EstiloItem.cartao,
                 icone: Icons.upload_file_rounded,
                 nome: context.t('Importar dados', 'Import data'),
                 detalhe: context.t(
@@ -50,12 +50,18 @@ class TelaOpcoes extends StatelessWidget {
                 ),
                 aoTocar: () => _abrir(context, const TelaImportar()),
               ),
-              SecaoOpcoes(context.t('Configurações básicas', 'Basic settings')),
               ItemOpcao(
                 icone: Icons.edit_square,
                 nome: context.t('Editar categorias', 'Edit categories'),
                 aoTocar: () => _abrir(context, const TelaCategorias()),
               ),
+              ItemOpcao(
+                icone: Icons.swap_horiz_rounded,
+                nome: context.t('Transferências', 'Transfers'),
+                aoTocar: () => _abrir(context, const TelaTransferencias()),
+                ultimo: true,
+              ),
+              SecaoOpcoes(context.t('Configurações básicas', 'Basic settings')),
               ItemOpcao(
                 marca: Text(
                   p.moeda.simbolo,
@@ -86,9 +92,23 @@ class TelaOpcoes extends StatelessWidget {
                 aoTocar: () => _abrir(context, const TelaDataHora()),
               ),
               ItemOpcao(
-                icone: Icons.swap_horiz_rounded,
-                nome: context.t('Transferências', 'Transfers'),
-                aoTocar: () => _abrir(context, const TelaTransferencias()),
+                icone: Icons.language_rounded,
+                nome: context.t('Idioma', 'Language'),
+                detalhe: p.idioma.nome,
+                aoTocar: () async {
+                  final novo = await escolherOpcao<Idioma>(
+                    context,
+                    titulo: context.t('Idioma', 'Language'),
+                    atual: p.idioma,
+                    opcoes: {for (final i in Idioma.values) i: i.nome},
+                  );
+                  if (novo != null) p.idioma = novo;
+                },
+              ),
+              ItemOpcao(
+                icone: Icons.notifications_none_rounded,
+                nome: context.t('Notificações', 'Notifications'),
+                aoTocar: () => _abrir(context, const TelaNotificacoes()),
                 ultimo: true,
               ),
               SecaoOpcoes(context.t('Aparência', 'Appearance')),
@@ -124,25 +144,6 @@ class TelaOpcoes extends StatelessWidget {
                   );
                   if (nova != null) p.destaque = nova;
                 },
-              ),
-              ItemOpcao(
-                icone: Icons.language_rounded,
-                nome: context.t('Idioma', 'Language'),
-                detalhe: p.idioma.nome,
-                aoTocar: () async {
-                  final novo = await escolherOpcao<Idioma>(
-                    context,
-                    titulo: context.t('Idioma', 'Language'),
-                    atual: p.idioma,
-                    opcoes: {for (final i in Idioma.values) i: i.nome},
-                  );
-                  if (novo != null) p.idioma = novo;
-                },
-              ),
-              ItemOpcao(
-                icone: Icons.notifications_none_rounded,
-                nome: context.t('Notificações', 'Notifications'),
-                aoTocar: () => _abrir(context, const TelaNotificacoes()),
                 ultimo: true,
               ),
               ..._assinatura(context),
