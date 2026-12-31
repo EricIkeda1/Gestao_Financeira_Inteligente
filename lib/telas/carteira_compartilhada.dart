@@ -29,10 +29,11 @@ class TelaCarteiraCompartilhada extends StatelessWidget {
         acao: context.t('Ver planos', 'See plans'),
       );
       if (!ver || !context.mounted) return;
-      return Navigator.push(
+      await Navigator.push(
         context,
         MaterialPageRoute<void>(builder: (_) => const TelaPlanos()),
       );
+      return;
     }
     await Navigator.push(
       context,
