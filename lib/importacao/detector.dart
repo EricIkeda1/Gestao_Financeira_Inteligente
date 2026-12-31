@@ -131,6 +131,13 @@ Leitura detectar(
     lidas = tabela == null
         ? _escolherDoBanco(lidas)
         : [for (final t in lidas) if (t.tabela.nome == tabela) t];
+  } else {
+    // Passar dinheiro entre as próprias contas não é receita nem despesa.
+    final outras = [
+      for (final t in lidas)
+        if (!RegExp('^transf').hasMatch(normalizar(t.tabela.nome))) t,
+    ];
+    if (outras.any((t) => t.entendida)) lidas = outras;
   }
 
   if (colunas != null) {

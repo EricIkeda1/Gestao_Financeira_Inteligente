@@ -94,6 +94,10 @@ String explicarErro(BuildContext context, Object erro) {
       'Compartilhar a carteira faz parte do PRO Família.',
       'Sharing a wallet is part of PRO Family.',
     ),
+    Falha.precisaPro => context.t(
+      'Exportar faz parte dos planos PRO.',
+      'Exporting is part of the PRO plans.',
+    ),
     Falha.carteiraCheia => context.t(
       'Esta carteira já está com o máximo de pessoas.',
       'This wallet already has the maximum number of people.',

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import '../exportacao/dados.dart';
 import 'erros.dart';
 import 'modelos.dart';
 import 'pro.dart';
@@ -68,6 +69,12 @@ abstract class Repositorio extends ChangeNotifier {
   /// A carteira aberta; nula até o primeiro carregamento.
   Carteira? get carteira;
   bool get podeEditar => carteira?.papel.podeEditar ?? true;
+
+  /// Vale o plano do dono; um convidado só entra se o dono tiver o PRO Família.
+  bool get podeExportar => assinatura != null || !(carteira?.dono ?? true);
+
+  /// Tudo da carteira aberta, para virar um arquivo.
+  Future<DadosExportados> exportar();
 
   List<Plano> get planos;
   Plano? plano(String id) {
@@ -487,6 +494,19 @@ class RepositorioNeon extends Repositorio {
   }
 
   @override
+  Future<DadosExportados> exportar() async {
+    await _pronto();
+    final resposta = await _chamar(
+      'POST',
+      '/rpc/exportar_carteira',
+      corpo: {'p_carteira': _carteiraId},
+    );
+    return DadosExportados.deJson(
+      jsonDecode(utf8.decode(resposta.bodyBytes)) as Map<String, dynamic>,
+    );
+  }
+
+  @override
   Future<List<Conta>> contas() async {
     await _pronto();
     final linhas = await _lista('/saldos_contas', {
@@ -616,6 +636,7 @@ class RepositorioNeon extends Repositorio {
       'GF004' => Falha.conviteInvalido,
       'GF005' || '42501' => Falha.semPermissao,
       'GF006' => Falha.jaParticipa,
+      'GF007' => Falha.precisaPro,
       _ when r.statusCode == 401 => Falha.sessaoExpirada,
       _ => Falha.desconhecida,
     };

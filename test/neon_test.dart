@@ -324,6 +324,7 @@ void main() {
         ('GF005', Falha.semPermissao),
         ('42501', Falha.semPermissao),
         ('GF006', Falha.jaParticipa),
+        ('GF007', Falha.precisaPro),
       ]) {
         final (repo, _) = await criar(
           (r) => r.url.path.endsWith('aceitar_convite') ? _json({'code': codigo}, 400) : null,

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Instala o APK no celular (virtual ou ligado por USB), abre e confere se o app
 # continua aberto e se a notificação de versão nova aparece.
-# O APK precisa ter um número de versão menor que o publicado.
+# O APK precisa ter um número de versão menor que o publicado. O segundo APK, feito
+# de exportar_no_celular.dart, testa salvar e enviar os arquivos exportados.
 set -euo pipefail
 apk=$1
+exportador=$2
 app=br.com.ericikeda.gestao_financeira_inteligente
 
 falhar() {
@@ -42,3 +44,58 @@ done
 adb shell am start -W -a gestao.ABRIR_ATUALIZACAO -n "$app/.MainActivity"
 sleep 8
 aberto "abriu pela notificação"
+
+# Exportar: salva os dois arquivos pela tela do Android e abre a lista de apps.
+esperar_aviso() {
+  for _ in $(seq 40); do
+    if adb logcat -d -s flutter | grep "EXPORTAR $1"; then return; fi
+    sleep 2
+  done
+  falhar "exportar não chegou em: $1"
+}
+tocar_em_salvar() {
+  local lugar
+  for _ in $(seq 15); do
+    adb shell uiautomator dump /sdcard/tela.xml > /dev/null 2>&1 || true
+    lugar=$(adb shell cat /sdcard/tela.xml | tr '>' '\n' | grep -i 'text="save"' | grep 'enabled="true"' \
+      | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | head -1)
+    if [ -n "$lugar" ]; then
+      # shellcheck disable=SC2086
+      set -- $lugar
+      adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+      return
+    fi
+    sleep 2
+  done
+  adb shell cat /sdcard/tela.xml | head -c 3000
+  falhar "o botão de salvar não apareceu"
+}
+na_frente() { adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity" || true; }
+
+adb install -r "$exportador"
+adb logcat -c
+adb shell am start -W -n "$app/.MainActivity"
+esperar_aviso destinos
+pasta=$(mktemp -d)
+for formato in excel sqlite; do
+  esperar_aviso "salvando $formato"
+  tocar_em_salvar
+  esperar_aviso "salvo $formato true"
+done
+adb pull "/sdcard/Download/Gestao Financeira - Teste - 2026-01-31.xlsx" "$pasta/a.xlsx"
+adb pull "/sdcard/Download/Gestao Financeira - Teste - 2026-01-31.sqlite" "$pasta/a.sqlite"
+python3 "$(dirname "$0")/conferir_exportados.py" "$pasta/a.xlsx" "$pasta/a.sqlite"
+
+esperar_aviso outros
+sleep 5
+tela=$(na_frente)
+echo "$tela"
+case "$tela" in *Chooser*|*Resolver*) echo "ok: a lista de apps abriu" ;; *) falhar "a lista de apps não abriu" ;; esac
+if adb logcat -d -s flutter | grep -q "EXPORTAR destinos.*email"; then
+  adb shell input keyevent KEYCODE_BACK
+  esperar_aviso email
+  sleep 5
+  tela=$(na_frente)
+  echo "$tela"
+  case "$tela" in *"$app"*) falhar "o e-mail não abriu" ;; *) echo "ok: o e-mail abriu" ;; esac
+fi

@@ -97,6 +97,7 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
                     'Até ${plano.maxCarteiras} carteiras separadas',
                     'Up to ${plano.maxCarteiras} separate wallets',
                   ),
+                  context.t('Exportar em Excel e SQLite', 'Export to Excel and SQLite'),
                   context.t(
                     'Os próximos recursos do PRO, assim que saírem',
                     'Upcoming PRO features as soon as they launch',

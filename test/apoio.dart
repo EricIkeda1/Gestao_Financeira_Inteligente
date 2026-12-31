@@ -9,6 +9,7 @@ import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/dados/pro.dart';
 import 'package:gestao_financeira_inteligente/dados/repositorio.dart';
 import 'package:gestao_financeira_inteligente/dados/sessao.dart';
+import 'package:gestao_financeira_inteligente/exportacao/dados.dart';
 import 'package:gestao_financeira_inteligente/main.dart';
 import 'package:gestao_financeira_inteligente/preferencias.dart';
 import 'package:http/http.dart' as http;
@@ -316,6 +317,37 @@ class RepositorioFalso extends Repositorio {
   Future<void> excluirCategoria(String id) async {
     categorias.removeWhere((c) => c.id == id);
     notifyListeners();
+  }
+
+  @override
+  Future<DadosExportados> exportar() async {
+    _verificar();
+    String conta(String id) => _contas.firstWhere((c) => c.id == id).nome;
+    return DadosExportados(
+      carteira: carteira!.nome,
+      lancamentos: [
+        for (final m in itens)
+          (
+            quando: m.quando,
+            tipo: m.tipo,
+            centavos: m.centavos,
+            descricao: m.descricao,
+            categoria: categoria(m.categoriaId)?.nome,
+            conta: 'Carteira',
+          ),
+      ],
+      transferencias: [
+        for (final t in _transferencias)
+          (
+            quando: t.quando,
+            centavos: t.centavos,
+            de: conta(t.origemId),
+            para: conta(t.destinoId),
+          ),
+      ],
+      categorias: [for (final c in categorias) (nome: c.nome, tipo: c.tipo)],
+      contas: [for (final c in _contas) (nome: c.nome, saldo: c.saldo)],
+    );
   }
 
   @override

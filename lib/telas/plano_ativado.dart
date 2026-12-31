@@ -59,6 +59,7 @@ class _TelaPlanoAtivadoState extends State<TelaPlanoAtivado>
         'Até ${plano?.maxCarteiras ?? 10} carteiras separadas',
         'Up to ${plano?.maxCarteiras ?? 10} separate wallets',
       ),
+      context.t('Exportar em Excel e SQLite', 'Export to Excel and SQLite'),
       context.t(
         'Os próximos recursos do PRO, assim que saírem',
         'Upcoming PRO features as soon as they launch',

@@ -1,6 +1,7 @@
 @Tags(['capturas'])
 library;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestao_financeira_inteligente/main.dart';
 import 'package:gestao_financeira_inteligente/telas/formulario.dart';
@@ -100,6 +101,17 @@ void main() {
       await tester.tap(find.text('Minhas carteiras'));
       await tester.pumpAndSettle();
       await foto('14_minhas_carteiras');
+      await tester.tap(find.byTooltip('Voltar').last);
+      await tester.pumpAndSettle();
+      const canal = MethodChannel('gestao/exportar');
+      final mensagens = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(canal, (_) async => ['whatsapp', 'drive', 'email']);
+      addTearDown(() => mensagens.setMockMethodCallHandler(canal, null));
+      await tester.scrollUntilVisible(find.text('Exportar dados'), 200);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exportar dados'));
+      await tester.pumpAndSettle();
+      await foto('15_exportar');
     });
 
     testWidgets('captura do login $modo', (tester) async {

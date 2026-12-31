@@ -10,6 +10,7 @@ import '../widgets/itens_opcoes.dart';
 import 'atualizacao.dart';
 import 'carteira_compartilhada.dart';
 import 'categorias.dart';
+import 'exportar.dart';
 import 'importar.dart';
 import 'minha_assinatura.dart';
 import 'minha_conta.dart';
@@ -49,6 +50,16 @@ class TelaOpcoes extends StatelessWidget {
                   'Send Excel, CSV, SQLite or a bank statement.',
                 ),
                 aoTocar: () => _abrir(context, const TelaImportar()),
+              ),
+              ItemOpcao(
+                icone: Icons.ios_share_rounded,
+                nome: context.t('Exportar dados', 'Export data'),
+                detalhe: context.t(
+                  'Excel ou SQLite, para o Drive, e-mail ou WhatsApp.',
+                  'Excel or SQLite, to Drive, email or WhatsApp.',
+                ),
+                selo: const Selo('PRO'),
+                aoTocar: () => _abrir(context, const TelaExportar()),
               ),
               ItemOpcao(
                 icone: Icons.edit_square,

@@ -13,6 +13,7 @@ enum Falha {
   nomeRepetido,
   limiteCarteiras,
   precisaFamilia,
+  precisaPro,
   carteiraCheia,
   conviteInvalido,
   jaParticipa,

@@ -11,6 +11,7 @@ import '../widgets/coroa.dart';
 import '../widgets/itens_opcoes.dart';
 import 'carteira_compartilhada.dart';
 import 'escolher_plano.dart';
+import 'exportar.dart';
 
 /// Apresenta o PRO e diz o que já funciona e o que ainda vem.
 class TelaPlanos extends StatelessWidget {
@@ -118,6 +119,15 @@ class TelaPlanos extends StatelessWidget {
                         'Separe pessoal, trabalho e viagem.',
                         'Keep personal, work and travel apart.',
                       ),
+                    ),
+                    _Recurso(
+                      icone: Icons.ios_share_rounded,
+                      nome: context.t('Exportar dados', 'Export data'),
+                      texto: context.t(
+                        'Em Excel ou SQLite, para onde você quiser.',
+                        'As Excel or SQLite, wherever you want.',
+                      ),
+                      aoTocar: () => _abrir(context, const TelaExportar()),
                     ),
                     _Recurso(
                       icone: Icons.bar_chart_rounded,

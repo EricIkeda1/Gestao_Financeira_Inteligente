@@ -15,8 +15,8 @@ import java.io.File
 
 /**
  * Serviços para o Dart: instalar a atualização baixada e avisar das próximas
- * (`lib/dados/atualizacao.dart`), e entregar a planilha que outro app
- * compartilhou (`lib/importacao/arquivo.dart`).
+ * (`lib/dados/atualizacao.dart`), entregar a planilha que outro app
+ * compartilhou (`lib/importacao/arquivo.dart`) e exportar (`Exportacao.kt`).
  */
 class MainActivity : FlutterActivity() {
     /** Pedido de outro app que ainda não foi entregue. */
@@ -24,6 +24,8 @@ class MainActivity : FlutterActivity() {
 
     /** A pessoa tocou na notificação de versão nova. */
     private var atualizacaoPedida = false
+
+    private val exportacao by lazy { Exportacao(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +83,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { chamada, resposta ->
                 if (chamada.method == "pegar") entregar(resposta) else resposta.notImplemented()
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/exportar")
+            .setMethodCallHandler(exportacao::atender)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/atualizacao")
             .setMethodCallHandler { chamada, resposta ->
                 try {
@@ -109,6 +113,13 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    @Deprecated("O FlutterActivity ainda usa este")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == Exportacao.PEDIDO) exportacao.escolhida(resultCode, data)
+    }
+
     /** O Android 13 exige permissão para notificar. Pergunta uma vez só. */
     private fun pedirPermissao() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
@@ -133,5 +144,5 @@ class MainActivity : FlutterActivity() {
     }
 }
 
-/** Só dá acesso à pasta da atualização (res/xml/atualizacao.xml). */
+/** Só dá acesso às pastas da atualização e do arquivo exportado (res/xml/atualizacao.xml). */
 class ArquivoDaAtualizacao : FileProvider()

@@ -1,0 +1,48 @@
+// Um app só de teste: gera os dois arquivos e pede para salvar e enviar, como a
+// tela Exportar dados. `testar_no_celular.sh` toca nos botões e confere.
+import 'package:flutter/widgets.dart';
+import 'package:gestao_financeira_inteligente/dados/modelos.dart';
+import 'package:gestao_financeira_inteligente/exportacao/dados.dart';
+import 'package:gestao_financeira_inteligente/exportacao/entrega.dart';
+
+Future<void> main() async {
+  runApp(const ColoredBox(color: Color(0xFF5B3FA8)));
+  await Future<void>.delayed(const Duration(seconds: 3));
+
+  final dados = DadosExportados(
+    carteira: 'Teste',
+    lancamentos: [
+      for (var i = 0; i < 2000; i++)
+        (
+          quando: DateTime(2026, 1, 1, 8).add(Duration(hours: i)),
+          tipo: i.isEven ? Tipo.despesa : Tipo.receita,
+          centavos: 100 + i,
+          descricao: i == 0 ? 'Pão & café <"1">' : 'Lançamento $i',
+          categoria: i % 3 == 0 ? null : 'Mercado',
+          conta: 'Carteira',
+        ),
+    ],
+    transferencias: [
+      (quando: DateTime(2026, 1, 2, 9), centavos: 5000, de: 'Carteira', para: 'Banco'),
+    ],
+    categorias: [(nome: 'Mercado', tipo: Tipo.despesa)],
+    contas: [(nome: 'Carteira', saldo: -12345), (nome: 'Banco', saldo: 5000)],
+  );
+  ArquivoPronto arquivo(Formato f) => prepararArquivo(dados, f, hoje: DateTime(2026, 1, 31));
+
+  const entrega = Entrega();
+  final destinos = await entrega.destinos();
+  debugPrint('EXPORTAR destinos ${destinos.map((d) => d.name).join(' ')}');
+  for (final formato in Formato.values) {
+    debugPrint('EXPORTAR salvando ${formato.name}');
+    final salvou = await entrega.entregar(arquivo(formato), Destino.salvar);
+    debugPrint('EXPORTAR salvo ${formato.name} $salvou');
+  }
+  await entrega.entregar(arquivo(Formato.sqlite), Destino.outros);
+  debugPrint('EXPORTAR outros');
+  if (destinos.contains(Destino.email)) {
+    await Future<void>.delayed(const Duration(seconds: 25));
+    await entrega.entregar(arquivo(Formato.excel), Destino.email);
+    debugPrint('EXPORTAR email');
+  }
+}
