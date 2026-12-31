@@ -40,6 +40,16 @@ class TelaOpcoes extends StatelessWidget {
           builder: (context, _) => ListView(
             padding: const EdgeInsets.fromLTRB(margem, 4, margem, 24),
             children: [
+              ItemOpcao(
+                estilo: EstiloItem.cartao,
+                icone: Icons.upload_file_rounded,
+                nome: context.t('Importar dados', 'Import data'),
+                detalhe: context.t(
+                  'Envie Excel, CSV, SQLite ou extrato do banco.',
+                  'Send Excel, CSV, SQLite or a bank statement.',
+                ),
+                aoTocar: () => _abrir(context, const TelaImportar()),
+              ),
               SecaoOpcoes(context.t('Configurações básicas', 'Basic settings')),
               ItemOpcao(
                 icone: Icons.edit_square,
@@ -74,15 +84,6 @@ class TelaOpcoes extends StatelessWidget {
                 icone: Icons.calendar_today_outlined,
                 nome: context.t('Formato de data e hora', 'Date and time format'),
                 aoTocar: () => _abrir(context, const TelaDataHora()),
-              ),
-              ItemOpcao(
-                icone: Icons.upload_file_rounded,
-                nome: context.t('Importar planilha', 'Import spreadsheet'),
-                detalhe: context.t(
-                  'Excel, CSV, extrato ou banco de outro app.',
-                  'Excel, CSV, statement or another app\'s database.',
-                ),
-                aoTocar: () => _abrir(context, const TelaImportar()),
               ),
               ItemOpcao(
                 icone: Icons.swap_horiz_rounded,

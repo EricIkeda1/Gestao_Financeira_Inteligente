@@ -17,7 +17,7 @@ App em Flutter para controlar receitas e despesas, com banco de dados Neon (Post
 - **Carteiras**: separe os gastos e convide pessoas por código, como administrador, editor ou
   leitura. O banco confere os limites do plano e as permissões.
 - **PRO**: telas de planos, pagamento e assinatura. A cobrança pelo Google Play ainda não foi ligada.
-- **Importar planilha**: lê Excel (.xlsx), CSV, tabela colada, extrato em OFX e banco SQLite de outro
+- **Importar dados**: lê Excel (.xlsx), CSV, tabela colada, extrato em OFX e banco SQLite de outro
   app (.sqlite, .db ou um backup em .zip). O app descobre as colunas, evita lançamentos repetidos e guarda um histórico que dá para desfazer.
 - **Login** por e-mail e senha. Cada pessoa vê só as carteiras dela e as que foram compartilhadas.
 

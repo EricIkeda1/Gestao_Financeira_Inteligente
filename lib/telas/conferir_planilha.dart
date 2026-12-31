@@ -148,8 +148,8 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
       avisar(
         context,
         context.t(
-          'Pronto: ${quantosLancamentos(context, itens.length)}. Dá para desfazer em Importar planilha.',
-          'Done: ${quantosLancamentos(context, itens.length)}. You can undo it in Import spreadsheet.',
+          'Pronto: ${quantosLancamentos(context, itens.length)}. Dá para desfazer em Importar dados.',
+          'Done: ${quantosLancamentos(context, itens.length)}. You can undo it in Import data.',
         ),
       );
       Navigator.pop(context);

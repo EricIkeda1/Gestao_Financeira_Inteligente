@@ -9,6 +9,7 @@ import '../widgets/comuns.dart';
 import '../widgets/transicoes.dart';
 import 'conferir_planilha.dart';
 import 'formulario.dart';
+import 'importar.dart';
 import 'inicio.dart';
 import 'movimentos.dart';
 import 'opcoes.dart';
@@ -147,7 +148,8 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
   Future<void> _escolherLancamento(BuildContext context) async {
     if (!podeEditar(context)) return;
     final c = context.cores;
-    final tipo = await showModalBottomSheet<Tipo>(
+    // Um lançamento novo ou, sem tipo, a importação de um arquivo.
+    final escolha = await showModalBottomSheet<({Tipo? tipo})>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
@@ -169,14 +171,36 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
                       : context.t('Despesa', 'Expense'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                onTap: () => Navigator.pop(context, tipo),
+                onTap: () => Navigator.pop(context, (tipo: tipo)),
               ),
+            const Divider(indent: 24, endIndent: 24),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+              leading: CircleAvatar(
+                backgroundColor: c.destaqueSuave,
+                foregroundColor: c.textoDestaque,
+                child: const Icon(Icons.upload_file_rounded),
+              ),
+              title: Text(
+                context.t('Importar dados', 'Import data'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                context.t(
+                  'Excel, CSV, SQLite ou extrato do banco',
+                  'Excel, CSV, SQLite or bank statement',
+                ),
+              ),
+              onTap: () => Navigator.pop(context, (tipo: null)),
+            ),
             const SizedBox(height: 12),
           ],
         ),
       ),
     );
-    if (tipo != null && context.mounted) await abrirFormulario(context, tipo);
+    if (escolha == null || !context.mounted) return;
+    if (escolha.tipo case final tipo?) return abrirFormulario(context, tipo);
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TelaImportar()));
   }
 }
 

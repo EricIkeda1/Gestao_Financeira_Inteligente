@@ -89,7 +89,7 @@ class _TelaImportarState extends State<TelaImportar> {
     final c = context.cores;
     final suave = TextStyle(fontSize: 14, height: 1.4, color: c.textoSuave);
     return Scaffold(
-      appBar: Cabecalho(titulo: context.t('Importar planilha', 'Import spreadsheet')),
+      appBar: Cabecalho(titulo: context.t('Importar dados', 'Import data')),
       body: Coluna(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(margem, 12, margem, 24),
@@ -153,8 +153,8 @@ class _TelaImportarState extends State<TelaImportar> {
                       padding: const EdgeInsets.symmetric(vertical: 18),
                       child: Text(
                         context.t(
-                          'As planilhas importadas aparecem aqui, e dá para desfazer.',
-                          'Imported spreadsheets show up here, and you can undo them.',
+                          'Os arquivos importados aparecem aqui, e dá para desfazer.',
+                          'Imported files show up here, and you can undo them.',
                         ),
                         textAlign: TextAlign.center,
                         style: suave,

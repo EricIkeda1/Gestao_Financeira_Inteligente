@@ -476,6 +476,21 @@ void main() {
     expect(find.text('Cancelar assinatura'), findsNothing);
   });
 
+  testWidgets('importar dados aparece no botão + e no topo das opções', (tester) async {
+    await abrirApp(tester);
+    await tester.tap(find.byTooltip('Adicionar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importar dados'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escolher arquivo'), findsOneWidget);
+    await tester.voltar();
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Importar dados'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escolher arquivo'), findsOneWidget);
+  });
+
   testWidgets('importa uma planilha, evita repetidos e desfaz', (tester) async {
     final repo = await abrirApp(tester);
     final antes = repo.itens.length;
@@ -625,7 +640,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mais'));
     await tester.pumpAndSettle();
-    for (final opcao in ['Importar planilha', 'Transferências']) {
+    for (final opcao in ['Importar dados', 'Transferências']) {
       await tester.scrollUntilVisible(find.text(opcao), 200);
       await tester.ensureVisible(find.text(opcao));
       await tester.pumpAndSettle();
