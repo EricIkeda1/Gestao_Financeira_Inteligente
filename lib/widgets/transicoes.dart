@@ -146,3 +146,56 @@ class _AbasAnimadasState extends State<AbasAnimadas> with SingleTickerProviderSt
     ),
   );
 }
+
+/// Faz o conteúdo surgir subindo de leve quando a tela abre. Com [ordem]
+/// crescente, os itens entram um depois do outro.
+class EntradaSuave extends StatefulWidget {
+  const EntradaSuave({super.key, this.ordem = 0, required this.child});
+  final int ordem;
+  final Widget child;
+
+  @override
+  State<EntradaSuave> createState() => _EntradaSuaveState();
+}
+
+class _EntradaSuaveState extends State<EntradaSuave> with SingleTickerProviderStateMixin {
+  static const _passo = 90;
+  static const _subida = 420;
+
+  late final int _espera = 120 + widget.ordem * _passo;
+  late final _controle = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: _espera + _subida),
+  );
+  late final Animation<double> _curva = _controle.drive(
+    CurveTween(curve: Interval(_espera / (_espera + _subida), 1, curve: Curves.easeOutCubic)),
+  );
+  bool _comecou = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_comecou) return;
+    _comecou = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controle.value = 1;
+    } else {
+      _controle.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _curva,
+    child: SlideTransition(
+      position: _curva.drive(Tween(begin: const Offset(0, .12), end: Offset.zero)),
+      child: widget.child,
+    ),
+  );
+}

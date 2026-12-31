@@ -197,16 +197,23 @@ class BarraDeAcao extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FilledButton(
-                  style: FilledButton.styleFrom(shape: const StadiumBorder()),
-                  onPressed: aoTocar,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      ExcludeSemantics(child: Coroa(cor: c.sobreDestaque, tamanho: 26)),
-                      const SizedBox(width: 10),
-                      Flexible(child: Text(texto, textAlign: TextAlign.center)),
-                    ],
+                // O mesmo botão "viaja" entre as telas do PRO.
+                Hero(
+                  tag: 'acao-pro',
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: aoTocar,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ExcludeSemantics(child: Coroa(cor: c.sobreDestaque, tamanho: 26)),
+                        const SizedBox(width: 10),
+                        Flexible(child: Text(texto, textAlign: TextAlign.center)),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),

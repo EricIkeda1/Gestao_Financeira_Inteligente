@@ -5,6 +5,7 @@ import '../formatos.dart';
 import '../preferencias.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../widgets/transicoes.dart';
 import 'planos.dart';
 
 const descontoAnual = 20;
@@ -76,10 +77,16 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(margem, 8, margem, 24),
           children: [
-            _SeletorDePeriodo(anual: _anual, aoMudar: (v) => setState(() => _anual = v)),
+            EntradaSuave(
+              child: _SeletorDePeriodo(
+                anual: _anual,
+                aoMudar: (v) => setState(() => _anual = v),
+              ),
+            ),
             const SizedBox(height: 20),
             _cartao(
               PlanoPro.individual,
+              ordem: 1,
               icone: Icons.person_rounded,
               texto: context.t('Ideal para uso pessoal.', 'Great for personal use.'),
               itens: [
@@ -92,6 +99,7 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
             const SizedBox(height: 24),
             _cartao(
               PlanoPro.familia,
+              ordem: 2,
               icone: Icons.groups_rounded,
               texto: context.t(
                 'Compartilhe a mesma carteira com até 5 contas.',
@@ -139,6 +147,7 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
 
   Widget _cartao(
     PlanoPro plano, {
+    required int ordem,
     required IconData icone,
     required String texto,
     required List<String> itens,
@@ -147,121 +156,169 @@ class _TelaEscolherPlanoState extends State<TelaEscolherPlano> {
     final c = context.cores;
     final escolhido = plano == _plano;
     final porMes = _anual ? plano.centavosPorAno ~/ 12 : plano.centavosPorMes;
+    final duracao = duracaoPara(context);
 
     final cartao = Semantics(
       button: true,
       inMutuallyExclusiveGroup: true,
       checked: escolhido,
-      child: Material(
-        color: escolhido ? c.destaqueSuave : c.barra,
-        shape: RoundedRectangleBorder(
+      child: AnimatedContainer(
+        duration: duracao,
+        curve: Curves.easeInOut,
+        decoration: BoxDecoration(
+          color: escolhido ? c.destaqueSuave : c.barra,
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: escolhido ? c.destaque : c.borda,
-            width: escolhido ? 2 : 1,
-          ),
+          border: Border.all(color: escolhido ? c.destaque : c.borda, width: 2),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => setState(() => _plano = plano),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    IconeRedondo(icone: icone, tamanho: 48),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => setState(() => _plano = plano),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      IconeRedondo(icone: icone, tamanho: 48),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _nome(plano),
+                              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(texto, style: TextStyle(height: 1.3, color: c.textoSuave)),
+                            const SizedBox(height: 6),
+                            // Os centavos correm até o novo preço.
+                            TweenAnimationBuilder<int>(
+                              tween: IntTween(begin: porMes, end: porMes),
+                              duration: duracao,
+                              curve: Curves.easeInOutCubic,
+                              builder: (context, valor, _) => Text.rich(
+                                TextSpan(
+                                  text: _reais(valor),
+                                  style: const TextStyle(
+                                    fontSize: 23,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: [FontFeature.tabularFigures()],
+                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text: context.t(' /mês', ' /month'),
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            _TextoQueAparece(
+                              texto: _anual
+                                  ? context.t(
+                                      '${_reais(plano.centavosPorAno)} por ano',
+                                      '${_reais(plano.centavosPorAno)} per year',
+                                    )
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                      AnimatedSwitcher(
+                        duration: duracao,
+                        child: Icon(
+                          escolhido
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          key: ValueKey(escolhido),
+                          size: 28,
+                          color: escolhido ? c.destaque : c.textoSuave,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  for (final item in itens)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            _nome(plano),
-                            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(texto, style: TextStyle(height: 1.3, color: c.textoSuave)),
-                          const SizedBox(height: 6),
-                          Text.rich(
-                            TextSpan(
-                              text: _reais(porMes),
-                              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700),
-                              children: [
-                                TextSpan(
-                                  text: context.t(' /mês', ' /month'),
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w400,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (_anual)
-                            Text(
-                              context.t(
-                                '${_reais(plano.centavosPorAno)} por ano',
-                                '${_reais(plano.centavosPorAno)} per year',
-                              ),
-                              style: TextStyle(fontSize: 13, color: c.textoSuave),
-                            ),
+                          Icon(Icons.check_rounded, size: 21, color: c.destaque),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(item, style: const TextStyle(fontSize: 15))),
                         ],
                       ),
                     ),
-                    Icon(
-                      escolhido
-                          ? Icons.radio_button_checked_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                      size: 28,
-                      color: escolhido ? c.destaque : c.textoSuave,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                for (final item in itens)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.check_rounded, size: 21, color: c.destaque),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(item, style: const TextStyle(fontSize: 15))),
-                      ],
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
-    if (etiqueta == null) return cartao;
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.topCenter,
-      children: [
-        cartao,
-        Positioned(
-          top: -14,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-            decoration: ShapeDecoration(color: c.destaque, shape: const StadiumBorder()),
-            child: Text(
-              etiqueta,
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: c.sobreDestaque,
+    if (etiqueta == null) return EntradaSuave(ordem: ordem, child: cartao);
+    return EntradaSuave(
+      ordem: ordem,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.topCenter,
+        children: [
+          cartao,
+          Positioned(
+            top: -14,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              decoration: ShapeDecoration(color: c.destaque, shape: const StadiumBorder()),
+              child: Text(
+                etiqueta,
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: c.sobreDestaque,
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Abre espaço e surge aos poucos; sem texto, some do mesmo jeito.
+class _TextoQueAparece extends StatelessWidget {
+  const _TextoQueAparece({required this.texto});
+  final String? texto;
+
+  @override
+  Widget build(BuildContext context) {
+    final conteudo = texto == null
+        ? const SizedBox(width: double.infinity)
+        : Text(
+            texto!,
+            style: TextStyle(fontSize: 13, color: context.cores.textoSuave),
+          );
+    if (MediaQuery.disableAnimationsOf(context)) return conteudo;
+    return AnimatedSize(
+      duration: duracaoTransicao,
+      curve: Curves.easeInOutCubic,
+      alignment: Alignment.topLeft,
+      child: AnimatedSwitcher(
+        duration: duracaoTransicao,
+        layoutBuilder: (atual, anteriores) =>
+            Stack(alignment: Alignment.topLeft, children: [...anteriores, ?atual]),
+        child: KeyedSubtree(key: ValueKey(texto), child: conteudo),
+      ),
     );
   }
 }
@@ -274,54 +331,53 @@ class _SeletorDePeriodo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.cores;
+    final duracao = duracaoPara(context);
+
     Widget opcao(bool valor, String nome, {bool desconto = false}) {
       final ativo = valor == anual;
       return Expanded(
         child: Semantics(
           button: true,
           selected: ativo,
-          child: Material(
-            color: ativo ? c.destaque : Colors.transparent,
-            shape: const StadiumBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => aoMudar(valor),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 46),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    children: [
-                      Text(
-                        nome,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: ativo ? c.sobreDestaque : c.texto,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () => aoMudar(valor),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 46),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  children: [
+                    AnimatedDefaultTextStyle(
+                      duration: duracao,
+                      style: DefaultTextStyle.of(context).style.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: ativo ? c.sobreDestaque : c.texto,
+                      ),
+                      child: Text(nome),
+                    ),
+                    if (desconto) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: const ShapeDecoration(
+                          color: Color(0xFF0A7F08),
+                          shape: StadiumBorder(),
+                        ),
+                        child: const Text(
+                          '-$descontoAnual%',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
-                      if (desconto) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: const ShapeDecoration(
-                            color: Color(0xFF0A7F08),
-                            shape: StadiumBorder(),
-                          ),
-                          child: const Text(
-                            '-$descontoAnual%',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -336,11 +392,34 @@ class _SeletorDePeriodo extends StatelessWidget {
         color: c.campo,
         shape: StadiumBorder(side: BorderSide(color: c.borda)),
       ),
-      child: Row(
-        children: [
-          opcao(false, context.t('Mensal', 'Monthly')),
-          opcao(true, context.t('Anual', 'Yearly'), desconto: true),
-        ],
+      child: Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            // A cápsula colorida desliza por baixo dos nomes.
+            Positioned.fill(
+              child: AnimatedAlign(
+                duration: duracao,
+                curve: Curves.easeInOutCubic,
+                alignment: anual ? Alignment.centerRight : Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: .5,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    key: const ValueKey('capsula-periodo'),
+                    decoration: ShapeDecoration(color: c.destaque, shape: const StadiumBorder()),
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                opcao(false, context.t('Mensal', 'Monthly')),
+                opcao(true, context.t('Anual', 'Yearly'), desconto: true),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

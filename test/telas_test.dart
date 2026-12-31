@@ -247,8 +247,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining(rs('9,90')), findsOneWidget);
     expect(find.textContaining(rs('14,90')), findsOneWidget);
+
+    // A cápsula desliza e o preço corre até o novo valor.
+    final capsula = find.byKey(const ValueKey('capsula-periodo'));
+    final inicio = tester.getTopLeft(capsula).dx;
     await tester.tap(find.text('Anual'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    final meio = tester.getTopLeft(capsula).dx;
+    expect(find.textContaining(rs('9,90')), findsNothing);
+    expect(find.textContaining(rs('7,92')), findsNothing);
     await tester.pumpAndSettle();
+    expect(meio, inExclusiveRange(inicio, tester.getTopLeft(capsula).dx));
     expect(find.textContaining(rs('7,92')), findsOneWidget);
     expect(find.text('${rs('95,04')} por ano'), findsOneWidget);
     expect(find.text('${rs('143,04')} por ano'), findsOneWidget);
