@@ -79,13 +79,14 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
   /// refaz a tela: as barras e os valores caminham até os novos.
   Widget _carregar(int quantos, Widget Function(BuildContext, _Periodos) construir) {
     final (mes, anual) = (widget.mes, _anual);
+    final repositorio = context.repositorio;
     return Carregador<_Periodos>(
       chave: (anual ? DateTime(mes.year) : mes, anual),
       buscar: () async => (
         anual: anual,
         lista: anual
-            ? await context.repositorio.evolucaoAnual(mes.year, quantos)
-            : await context.repositorio.evolucao(mes, quantos),
+            ? await repositorio.evolucaoAnual(mes.year, quantos)
+            : await repositorio.evolucao(mes, quantos),
       ),
       construir: construir,
     );
@@ -187,11 +188,12 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
 
   Widget _carregarCategorias() {
     final (tipo, anual) = (_tipo, _anual);
+    final repositorio = context.repositorio;
     final mes = anual ? DateTime(widget.mes.year) : widget.mes;
     return Carregador<_Categorias>(
       chave: (tipo, mes, anual),
       buscar: () async => (
-        lista: await context.repositorio.porCategoria(mes, tipo, meses: anual ? 12 : 1),
+        lista: await repositorio.porCategoria(mes, tipo, meses: anual ? 12 : 1),
         tipo: tipo,
         mes: mes,
         anual: anual,

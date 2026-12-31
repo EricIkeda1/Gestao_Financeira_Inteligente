@@ -58,6 +58,10 @@ class Preferencias extends ChangeNotifier {
   bool get avisarSemLancamentos => _loja.getBool('avisar_sem_lancamentos') ?? true;
   set avisarSemLancamentos(bool v) => _gravarBool('avisar_sem_lancamentos', v);
 
+  /// Notificação do Android quando sai uma versão nova.
+  bool get avisarAtualizacao => _loja.getBool('avisar_atualizacao') ?? true;
+  set avisarAtualizacao(bool v) => _gravarBool('avisar_atualizacao', v);
+
   /// Última carteira aberta neste aparelho.
   String? get carteira => _loja.getString('carteira');
   set carteira(String? id) =>

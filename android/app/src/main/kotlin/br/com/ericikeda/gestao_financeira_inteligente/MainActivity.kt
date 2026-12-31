@@ -1,7 +1,10 @@
 package br.com.ericikeda.gestao_financeira_inteligente
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
@@ -11,19 +14,23 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 /**
- * Dois serviços para o Dart: instalar a atualização baixada
- * (`lib/dados/atualizacao.dart`) e entregar a planilha que outro app
+ * Serviços para o Dart: instalar a atualização baixada e avisar das próximas
+ * (`lib/dados/atualizacao.dart`), e entregar a planilha que outro app
  * compartilhou (`lib/importacao/arquivo.dart`).
  */
 class MainActivity : FlutterActivity() {
     /** Pedido de outro app que ainda não foi entregue. */
     private var compartilhado: Intent? = null
 
+    /** A pessoa tocou na notificação de versão nova. */
+    private var atualizacaoPedida = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Reaberto pela lista de apps recentes, o pedido antigo vem de novo.
         val repetido = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !repetido) guardar(intent)
+        AvisoDeVersao.limpar(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -35,6 +42,7 @@ class MainActivity : FlutterActivity() {
         if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW) {
             compartilhado = intent
         }
+        if (intent.action == AvisoDeVersao.ABRIR) atualizacaoPedida = true
     }
 
     /** Lê fora da tela principal: o arquivo pode estar na nuvem. */
@@ -84,12 +92,39 @@ class MainActivity : FlutterActivity() {
                             instalar(File(chamada.arguments as String))
                             resposta.success(null)
                         }
+                        "agendar" -> {
+                            AvisoDeVersao.agendar(this, chamada.arguments<Map<String, Any?>>()!!)
+                            pedirPermissao()
+                            resposta.success(null)
+                        }
+                        "cancelar" -> {
+                            AvisoDeVersao.cancelar(this)
+                            resposta.success(null)
+                        }
+                        "pedida" -> {
+                            resposta.success(atualizacaoPedida)
+                            atualizacaoPedida = false
+                        }
                         else -> resposta.notImplemented()
                     }
                 } catch (erro: Exception) {
                     resposta.error("atualizacao", erro.message, null)
                 }
             }
+    }
+
+    /** O Android 13 exige permissão para notificar. Pergunta uma vez só. */
+    private fun pedirPermissao() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val permissao = Manifest.permission.POST_NOTIFICATIONS
+        val guardado = getSharedPreferences(AvisoDeVersao.GUARDADO, MODE_PRIVATE)
+        if (checkSelfPermission(permissao) == PackageManager.PERMISSION_GRANTED ||
+            guardado.getBoolean("permissao_pedida", false)
+        ) {
+            return
+        }
+        guardado.edit().putBoolean("permissao_pedida", true).apply()
+        requestPermissions(arrayOf(permissao), 1)
     }
 
     private fun instalar(apk: File) {

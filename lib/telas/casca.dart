@@ -7,6 +7,7 @@ import '../importacao/arquivo.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
 import '../widgets/transicoes.dart';
+import 'atualizacao.dart';
 import 'conferir_planilha.dart';
 import 'formulario.dart';
 import 'inicio.dart';
@@ -54,6 +55,8 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     repositorio.preparar().then((_) => _comemorarPlano(), onError: (_) {});
     _verCompartilhado();
     _procurarAtualizacao();
+    _verNotificacao();
+    prepararAvisoDoAndroid(context);
   }
 
   @override
@@ -73,6 +76,22 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     );
   }
 
+  /// Quem tocou na notificação de versão nova já quer instalar.
+  Future<void> _verNotificacao() async {
+    final atualizacao = context.atualizacao;
+    if (!await atualizacao.pedidaPelaNotificacao()) return;
+    try {
+      await atualizacao.verificar(agora: true);
+    } catch (_) {
+      // Sem internet: a tela de atualização explica ao tentar de novo.
+    }
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const TelaAtualizacao(instalarJa: true)),
+    );
+  }
+
   /// A novidade aparece no sino. Sem internet, tenta de novo na próxima vez.
   void _procurarAtualizacao() => context.atualizacao.verificar().catchError((_) {});
 
@@ -87,6 +106,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     if (estado == AppLifecycleState.hidden) _saiuEm ??= DateTime.now();
     if (estado != AppLifecycleState.resumed) return;
     _verCompartilhado();
+    _verNotificacao();
     final saiu = _saiuEm;
     _saiuEm = null;
     _procurarAtualizacao();

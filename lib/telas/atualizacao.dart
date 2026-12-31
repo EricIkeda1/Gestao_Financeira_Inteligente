@@ -13,6 +13,15 @@ String nomeDaVersao(BuildContext context, int numero) => numero == 0
     ? context.t('Versão de teste', 'Test version')
     : context.t('Versão 1.0.$numero', 'Version 1.0.$numero');
 
+/// Põe a notificação do Android de acordo com a preferência e o idioma.
+Future<void> prepararAvisoDoAndroid(BuildContext context) =>
+    context.atualizacao.avisarPeloAndroid(
+      ligado: context.preferencias.avisarAtualizacao,
+      titulo: context.t('Nova versão do app:', 'New app version:'),
+      texto: context.t('Toque para baixar e instalar.', 'Tap to download and install.'),
+      nomeDoCanal: context.t('Atualizações do app', 'App updates'),
+    );
+
 class TelaAtualizacao extends StatefulWidget {
   const TelaAtualizacao({super.key, this.instalarJa = false});
 

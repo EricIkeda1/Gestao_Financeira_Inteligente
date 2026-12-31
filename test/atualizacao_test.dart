@@ -54,6 +54,36 @@ void main() {
     expect(a.progresso, isNull);
   });
 
+  test('notificação do Android: liga, desliga e lembra quem tocou nela', () async {
+    final pedidos = <MethodCall>[];
+    var tocada = true;
+    mensageiro.setMockMethodCallHandler(Atualizacao.canal, (chamada) async {
+      pedidos.add(chamada);
+      if (chamada.method != 'pedida') return null;
+      final resposta = tocada;
+      tocada = false;
+      return resposta;
+    });
+    Future<void> avisar(Atualizacao a, {required bool ligado}) => a.avisarPeloAndroid(
+      ligado: ligado,
+      titulo: 'Nova versão do app:',
+      texto: 'Toque',
+      nomeDoCanal: 'Atualizações',
+    );
+    final a = atualizacaoDeTeste();
+    await avisar(a, ligado: true);
+    expect(pedidos.single.method, 'agendar');
+    expect((pedidos.single.arguments as Map)['endereco'], endsWith('/latest/download/versao.json'));
+    await avisar(a, ligado: false);
+    expect(pedidos.last.method, 'cancelar');
+    expect(await a.pedidaPelaNotificacao(), isTrue);
+    expect(await a.pedidaPelaNotificacao(), isFalse);
+
+    pedidos.clear();
+    await avisar(atualizacaoDeTeste(instalada: 0), ligado: true);
+    expect(pedidos, isEmpty, reason: 'versão de teste não se atualiza');
+  });
+
   test('versão de teste não procura sozinha, e sem lançamento não há novidade', () async {
     var pedidos = 0;
     Atualizacao criar(int instalada) => Atualizacao(
