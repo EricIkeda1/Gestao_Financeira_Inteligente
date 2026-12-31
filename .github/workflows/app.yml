@@ -104,5 +104,13 @@ jobs:
           jq -n --argjson numero "$NUMERO" --arg nome "1.0.$NUMERO" --arg notas "$notas" \
             --argjson bytes "$(stat -c %s gestao-financeira.apk)" \
             '{numero: $numero, nome: $nome, bytes: $bytes, novidades: ($notas | split("\n"))}' > versao.json
-          gh release create "v$NUMERO" gestao-financeira.apk versao.json --target "$GITHUB_SHA" \
-            --title "Versão 1.0.$NUMERO" --notes "$notas" --latest
+          # O GitHub às vezes responde com erro interno: limpa o que ficou e tenta de novo.
+          for tentativa in 1 2 3 4; do
+            if gh release create "v$NUMERO" gestao-financeira.apk versao.json --target "$GITHUB_SHA" \
+              --title "Versão 1.0.$NUMERO" --notes "$notas" --latest; then
+              exit 0
+            fi
+            gh release delete "v$NUMERO" --yes --cleanup-tag || true
+            sleep $((tentativa * 15))
+          done
+          exit 1
