@@ -79,7 +79,7 @@ void main() {
       await foto('10_minha_conta');
       await tester.tap(find.byTooltip('Voltar').last);
       await tester.pumpAndSettle();
-      await tester.drag(find.text('Assinatura'), const Offset(0, 600));
+      await tester.drag(find.byType(ListView).last, const Offset(0, 3000));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Transferências'));
       await tester.pumpAndSettle();
