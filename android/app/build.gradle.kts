@@ -58,8 +58,6 @@ kotlin {
 dependencies {
     // FileProvider, usado para abrir a atualização baixada.
     implementation("androidx.core:core:1.13.1")
-    // Procura versão nova com o app fechado, para a notificação.
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
 }
 
 flutter {

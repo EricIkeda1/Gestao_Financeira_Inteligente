@@ -93,7 +93,7 @@ class MainActivity : FlutterActivity() {
                             resposta.success(null)
                         }
                         "agendar" -> {
-                            AvisoDeVersao.agendar(this, chamada.arguments<Map<String, Any?>>()!!)
+                            AvisoDeVersao.agendar(this, chamada.arguments<Map<String, String>>()!!)
                             pedirPermissao()
                             resposta.success(null)
                         }

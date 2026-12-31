@@ -56,7 +56,6 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _verCompartilhado();
     _procurarAtualizacao();
     _verNotificacao();
-    prepararAvisoDoAndroid(context);
   }
 
   @override

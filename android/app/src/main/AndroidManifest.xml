@@ -3,6 +3,7 @@
     <!-- Atualização pelo próprio app. A Play Store não aceita: remova ao publicar lá. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
         android:label="Gestão Financeira"
         android:allowBackup="false"
@@ -59,6 +60,10 @@
                 <data android:mimeType="application/vnd.sqlite3"/>
             </intent-filter>
         </activity>
+        <service
+            android:name=".AvisoDeVersao"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider
             android:name=".ArquivoDaAtualizacao"
             android:authorities="${applicationId}.atualizacao"
