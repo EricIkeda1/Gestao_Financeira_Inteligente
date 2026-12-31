@@ -181,8 +181,8 @@ class TelaOpcoes extends StatelessWidget {
           marca: Coroa(cor: context.cores.destaque, tamanho: 32),
           nome: context.t('Planos e assinatura', 'Plans and subscription'),
           detalhe: context.t(
-            'Conheça os planos, recursos e gerencie sua assinatura.',
-            'See plans and features, and manage your subscription.',
+            'Seu plano: ${planoDaConta(context)}. Conheça os recursos do PRO.',
+            'Your plan: ${planoDaConta(context)}. See the PRO features.',
           ),
           selo: const Selo('PRO'),
           aoTocar: () => _abrir(context, const TelaPlanos()),
@@ -191,15 +191,12 @@ class TelaOpcoes extends StatelessWidget {
       ];
     }
     final maximo = repositorio.plano('familia')?.maxPessoas ?? 5;
-    final plano = nomeDoPlano(context, assinatura.planoId);
     return [
       SecaoOpcoes(context.t('Assinatura', 'Subscription')),
       ItemOpcao(
         marca: Coroa(cor: context.cores.destaque, tamanho: 30),
         nome: context.t('Plano atual', 'Current plan'),
-        detalhe: assinatura.cancelada
-            ? context.t('$plano (cancelado)', '$plano (canceled)')
-            : context.t('$plano (ativo)', '$plano (active)'),
+        detalhe: planoDaConta(context),
         aoTocar: () => _abrir(context, const TelaPlanos()),
       ),
       ItemOpcao(

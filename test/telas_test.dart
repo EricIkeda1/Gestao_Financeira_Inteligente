@@ -300,6 +300,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('EI'), findsOneWidget);
     expect(find.text('eric@exemplo.com'), findsOneWidget);
+    expect(find.text('Gratuito'), findsOneWidget);
     await tester.tap(find.text('Nome'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Yuji Ikeda');
@@ -307,6 +308,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('YI'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Trocar senha'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Trocar senha'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Trocar senha'));
@@ -402,6 +405,22 @@ void main() {
     expect(find.text('Cancelada'), findsOneWidget);
   });
 
+  testWidgets('plano mudado no banco aparece ao abrir as opções', (tester) async {
+    final repo = await abrirApp(tester);
+    repo.assinarFamilia();
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Plano ativado com sucesso!'), findsOneWidget);
+    await tester.tap(find.text('Começar a usar'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Minha conta'), 200);
+    await tester.ensureVisible(find.text('Minha conta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Minha conta'));
+    await tester.pumpAndSettle();
+    expect(find.text('PRO Família (ativo)\nVale até 23/Dez/2025'), findsOneWidget);
+  });
+
   testWidgets('Minhas carteiras: limite do Gratuito e convite só de leitura', (tester) async {
     final repo = await abrirApp(tester);
     await tester.tap(find.text('Mais'));
@@ -450,6 +469,8 @@ void main() {
     await tester.ensureVisible(find.text('Minha conta'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Minha conta'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Deletar conta'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deletar conta'));
     await tester.pumpAndSettle();

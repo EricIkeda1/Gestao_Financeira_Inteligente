@@ -59,15 +59,20 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// Ao voltar para o app, busca o que outras pessoas lançaram na carteira.
+  /// Busca de novo a carteira e o plano. Sem internet, fica o que já estava.
+  void _sincronizar() => _repositorio?.recarregar().catchError((_) {});
+
+  /// Ao voltar para o app, busca o que mudou fora dele, como o plano ou o que
+  /// outras pessoas lançaram na carteira.
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
-    if (estado == AppLifecycleState.paused) _saiuEm = DateTime.now();
+    // No navegador, trocar de guia só avisa "hidden", sem chegar a "paused".
+    if (estado == AppLifecycleState.hidden) _saiuEm ??= DateTime.now();
     if (estado != AppLifecycleState.resumed) return;
     final saiu = _saiuEm;
-    if (saiu == null || DateTime.now().difference(saiu).inMinutes < 1) return;
     _saiuEm = null;
-    _repositorio?.recarregar().catchError((_) {});
+    if (saiu == null || DateTime.now().difference(saiu).inSeconds < 5) return;
+    _sincronizar();
   }
 
   /// Mostra a tela de "plano ativado" uma vez para cada assinatura nova.
@@ -111,8 +116,10 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
           aba: _aba,
           aoEscolher: _irPara,
           aoAdicionar: () => _escolherLancamento(context),
-          aoAbrirMais: () =>
-              Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TelaOpcoes())),
+          aoAbrirMais: () {
+            Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TelaOpcoes()));
+            _sincronizar();
+          },
         ),
       ),
     );

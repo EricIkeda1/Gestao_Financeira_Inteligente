@@ -4,7 +4,10 @@ import '../escopo.dart';
 import '../tema.dart';
 import '../widgets/campo_formulario.dart';
 import '../widgets/comuns.dart';
+import '../widgets/coroa.dart';
 import '../widgets/itens_opcoes.dart';
+import 'minha_assinatura.dart';
+import 'planos.dart';
 
 class TelaMinhaConta extends StatelessWidget {
   const TelaMinhaConta({super.key});
@@ -24,7 +27,7 @@ class TelaMinhaConta extends StatelessWidget {
       appBar: Cabecalho(titulo: context.t('Minha conta', 'My account')),
       body: Coluna(
         child: ListenableBuilder(
-          listenable: sessao,
+          listenable: Listenable.merge([sessao, context.repositorio]),
           builder: (context, _) => ListView(
             padding: const EdgeInsets.fromLTRB(margem, 12, margem, 24),
             children: [
@@ -59,8 +62,8 @@ class TelaMinhaConta extends StatelessWidget {
                 icone: Icons.mail_outline_rounded,
                 nome: context.t('E-mail', 'Email'),
                 detalhe: sessao.email,
-                ultimo: true,
               ),
+              _linhaDoPlano(context),
               SecaoOpcoes(context.t('Segurança', 'Security')),
               ItemOpcao(
                 icone: Icons.lock_outline_rounded,
@@ -82,6 +85,28 @@ class TelaMinhaConta extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _linhaDoPlano(BuildContext context) {
+    final assinatura = context.repositorio.assinatura;
+    final plano = planoDaConta(context);
+    final data = assinatura == null ? '' : context.formatos.dataCompleta(assinatura.validaAte);
+    return ItemOpcao(
+      marca: Coroa(cor: context.cores.destaque, tamanho: 28),
+      nome: context.t('Plano', 'Plan'),
+      detalhe: assinatura == null
+          ? plano
+          : assinatura.cancelada || assinatura.deTeste
+          ? context.t('$plano\nVale até $data', '$plano\nValid until $data')
+          : context.t('$plano\nRenovação: $data', '$plano\nRenews: $data'),
+      aoTocar: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => assinatura == null ? const TelaPlanos() : const TelaMinhaAssinatura(),
+        ),
+      ),
+      ultimo: true,
     );
   }
 }

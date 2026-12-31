@@ -168,12 +168,19 @@ class RepositorioNeon extends Repositorio {
     });
   }
 
+  int _ultimoPedido = 0;
+  int _pedidoAplicado = 0;
+
   /// Uma única chamada traz tudo o que o app precisa para abrir. No primeiro
   /// acesso, o banco cria a carteira e as categorias iniciais.
   Future<void> _abrir(String? id) async {
     final usuario = _usuario;
+    final pedido = ++_ultimoPedido;
     final resposta = await _chamar('POST', '/rpc/abrir_app', corpo: {'p_carteira': id});
     if (usuario != _usuario) throw const ErroApp(Falha.sessaoExpirada);
+    // Uma resposta atrasada não desfaz a troca de carteira feita depois dela.
+    if (pedido < _pedidoAplicado) return;
+    _pedidoAplicado = pedido;
     final corpo = jsonDecode(utf8.decode(resposta.bodyBytes)) as Map<String, dynamic>;
     List<T> ler<T>(String campo, T Function(Map<String, dynamic>) deJson) => [
       for (final item in corpo[campo] as List) deJson(item as Map<String, dynamic>),

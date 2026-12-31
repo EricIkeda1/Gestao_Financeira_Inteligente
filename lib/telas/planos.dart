@@ -373,6 +373,16 @@ class _PintorDeOndas extends CustomPainter {
       antigo.topo != topo || antigo.cor != cor || antigo.fundo != fundo;
 }
 
+/// Plano da conta e a situação, como "PRO Família (ativo)" ou "Gratuito".
+String planoDaConta(BuildContext context) {
+  final assinatura = context.repositorio.assinatura;
+  final nome = nomeDoPlano(context, assinatura?.planoId);
+  if (assinatura == null) return nome;
+  return assinatura.cancelada
+      ? context.t('$nome (cancelado)', '$nome (canceled)')
+      : context.t('$nome (ativo)', '$nome (active)');
+}
+
 /// "PRO Família", "PRO Individual" ou "Gratuito".
 String nomeDoPlano(BuildContext context, String? id) => switch (id) {
   'familia' => context.t('PRO Família', 'PRO Family'),
