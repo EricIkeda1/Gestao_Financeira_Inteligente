@@ -94,17 +94,15 @@ class Atualizacao extends ChangeNotifier {
     }
   }
 
-  /// Liga ou desliga a notificação do Android que avisa da versão nova com o app
-  /// fechado. Na primeira vez, o Android pede a permissão.
+  /// Ativa a notificação do Android que avisa da versão nova com o app fechado.
+  /// Na primeira vez, o Android pede a permissão.
   Future<void> avisarPeloAndroid({
-    required bool ligado,
     required String titulo,
     required String texto,
     required String nomeDoCanal,
   }) async {
     if (!suportada || deTeste) return;
     try {
-      if (!ligado) return await canal.invokeMethod<void>('cancelar');
       await canal.invokeMethod<void>('agendar', {
         'endereco': '$paginaDeVersoes/latest/download/versao.json',
         'titulo': titulo,

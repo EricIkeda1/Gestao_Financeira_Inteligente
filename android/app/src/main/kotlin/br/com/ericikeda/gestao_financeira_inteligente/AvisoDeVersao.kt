@@ -118,10 +118,6 @@ class AvisoDeVersao(contexto: Context, parametros: WorkerParameters) :
                 .enqueueUniquePeriodicWork(TAREFA, ExistingPeriodicWorkPolicy.UPDATE, pedido)
         }
 
-        fun cancelar(contexto: Context) {
-            WorkManager.getInstance(contexto).cancelUniqueWork(TAREFA)
-        }
-
         fun limpar(contexto: Context) {
             NotificationManagerCompat.from(contexto).cancel(NOTIFICACAO)
         }

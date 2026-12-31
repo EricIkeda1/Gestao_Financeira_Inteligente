@@ -378,22 +378,6 @@ class TelaNotificacoes extends StatelessWidget {
               value: p.avisarSemLancamentos,
               onChanged: (v) => p.avisarSemLancamentos = v,
             ),
-            if (context.atualizacao.suportada)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(context.t('Novas versões do app', 'New app versions')),
-                subtitle: Text(
-                  context.t(
-                    'Notificação do Android, mesmo com o app fechado',
-                    'Android notification, even with the app closed',
-                  ),
-                ),
-                value: p.avisarAtualizacao,
-                onChanged: (v) {
-                  p.avisarAtualizacao = v;
-                  prepararAvisoDoAndroid(context);
-                },
-              ),
           ],
         ),
       ),

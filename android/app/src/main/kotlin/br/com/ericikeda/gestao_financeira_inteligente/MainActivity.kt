@@ -97,10 +97,6 @@ class MainActivity : FlutterActivity() {
                             pedirPermissao()
                             resposta.success(null)
                         }
-                        "cancelar" -> {
-                            AvisoDeVersao.cancelar(this)
-                            resposta.success(null)
-                        }
                         "pedida" -> {
                             resposta.success(atualizacaoPedida)
                             atualizacaoPedida = false
