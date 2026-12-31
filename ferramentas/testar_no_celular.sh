@@ -10,6 +10,7 @@ falhar() {
   echo "FALHOU: $1"
   adb logcat -d -b crash | tail -60
   adb logcat -d -s AvisoDeVersao flutter AndroidRuntime | tail -40
+  adb shell dumpsys jobscheduler "$app" | head -40
   exit 1
 }
 aberto() {

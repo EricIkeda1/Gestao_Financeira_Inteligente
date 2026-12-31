@@ -7,7 +7,6 @@ import 'dados/repositorio.dart';
 import 'dados/sessao.dart';
 import 'escopo.dart';
 import 'preferencias.dart';
-import 'telas/atualizacao.dart';
 import 'telas/casca.dart';
 import 'telas/entrar.dart';
 import 'tema.dart';
@@ -57,10 +56,12 @@ class _AppFinanceiroState extends State<AppFinanceiro> {
   void initState() {
     super.initState();
     widget.sessao.addListener(_aoMudarSessao);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final contexto = _navegador.currentContext;
-      if (contexto != null) prepararAvisoDoAndroid(contexto);
-    });
+    final ingles = widget.preferencias.idioma == Idioma.ingles;
+    _atualizacao.avisarPeloAndroid(
+      titulo: ingles ? 'New app version:' : 'Nova versão do app:',
+      texto: ingles ? 'Tap to download and install.' : 'Toque para baixar e instalar.',
+      nomeDoCanal: ingles ? 'App updates' : 'Atualizações do app',
+    );
   }
 
   @override

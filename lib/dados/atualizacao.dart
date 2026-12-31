@@ -109,8 +109,9 @@ class Atualizacao extends ChangeNotifier {
         'texto': texto,
         'canal': nomeDoCanal,
       });
-    } catch (_) {
+    } catch (erro) {
       // Sem a notificação, o sino continua avisando.
+      debugPrint('Aviso de versão não agendado: $erro');
     }
   }
 
