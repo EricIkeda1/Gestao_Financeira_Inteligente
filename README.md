@@ -16,7 +16,8 @@ App em Flutter para controlar receitas e despesas, com banco de dados Neon (Post
   planos, atualização e minha conta (nome, senha e exclusão).
 - **Carteiras**: separe os gastos e convide pessoas por código, como administrador, editor ou
   leitura. O banco confere os limites do plano e as permissões.
-- **PRO**: telas de planos, pagamento e assinatura. A cobrança pelo Google Play ainda não foi ligada.
+- **PRO**: telas de planos, pagamento e assinatura. O pagamento é por Pix, pelo Mercado Pago; o Google
+  Play ainda não foi ligado.
 - **Importar dados**: lê Excel (.xlsx), CSV, tabela colada, extrato em OFX e banco SQLite de outro
   app (.sqlite, .db ou um backup em .zip). O app descobre as colunas, evita lançamentos repetidos e guarda um histórico que dá para desfazer.
 - **Relatórios avançados** (PRO): cada categoria comparada com o período anterior, com média, histórico
@@ -94,6 +95,20 @@ Para usar outro projeto do Neon:
 4. Copie `neon.example.json` para `neon.json`, preencha os endereços e rode
    `flutter run --dart-define-from-file=neon.json`.
 
+## Pagamento por Pix
+
+O serviço em `servico/pix` cria a cobrança no Mercado Pago e libera o plano quando ela é paga. Ele roda
+no Neon Functions, em um projeto separado (`gestao-pagamentos`), porque a região do banco ainda não tem
+Functions. O app não conhece o token, e o serviço só consegue chamar as funções `interno.pix_*`.
+
+O GitHub publica o serviço a cada mudança na pasta, com estes secrets em **Settings > Secrets and
+variables > Actions**:
+
+- `NEON_API_KEY`: chave de API da organização no Neon.
+- `MERCADOPAGO_TOKEN_TESTE`: Access Token de teste. O Pix é de mentira e só aparece para quem está na
+  tabela `interno.testadores`.
+- `MERCADOPAGO_TOKEN`: Access Token de produção. Com ele, o Pix passa a cobrar de verdade, de todos.
+
 ## Pastas
 
 | Pasta | Conteúdo |
@@ -104,6 +119,7 @@ Para usar outro projeto do Neon:
 | `lib/telas` | As telas do app |
 | `lib/widgets` | Peças usadas em várias telas, como gráficos e campos |
 | `banco` | Estrutura do banco |
+| `servico/pix` | Serviço de pagamentos por Pix |
 | `test` | Testes automáticos |
 
 ```bash

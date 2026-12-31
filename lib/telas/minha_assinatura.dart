@@ -28,6 +28,18 @@ class TelaMinhaAssinatura extends StatelessWidget {
         ),
       );
     }
+    if (a.porPix) {
+      return informar(
+        context,
+        context.t('Pago com Pix', 'Paid with Pix'),
+        context.t(
+          'Cada Pix vale por um período e não renova sozinho. Para continuar depois, é só pagar '
+              'de novo em "Renovar com Pix". Os dias que faltam são somados.',
+          'Each Pix covers one period and does not renew by itself. To continue, just pay again in '
+              '"Renew with Pix". The remaining days are added.',
+        ),
+      );
+    }
     await abrirLink(context, Uri.parse(assinaturasGooglePlay));
   }
 
@@ -174,7 +186,9 @@ class TelaMinhaAssinatura extends StatelessWidget {
         ),
         ItemOpcao(
           icone: Icons.edit_square,
-          nome: context.t('Alterar plano', 'Change plan'),
+          nome: a.porPix
+              ? context.t('Renovar com Pix', 'Renew with Pix')
+              : context.t('Alterar plano', 'Change plan'),
           aoTocar: () => _abrir(context, const TelaEscolherPlano()),
         ),
         ItemOpcao(
@@ -193,7 +207,7 @@ class TelaMinhaAssinatura extends StatelessWidget {
           aoTocar: () => _restaurar(context),
           ultimo: true,
         ),
-        if (!a.cancelada && !a.permanente)
+        if (!a.cancelada && !a.permanente && !a.porPix)
           ItemOpcao(
             estilo: EstiloItem.perigo,
             icone: Icons.close_rounded,

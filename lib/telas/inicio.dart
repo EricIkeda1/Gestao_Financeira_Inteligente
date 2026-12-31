@@ -11,6 +11,7 @@ import '../widgets/comuns.dart';
 import '../widgets/linha_do_saldo.dart';
 import '../widgets/linha_movimento.dart';
 import 'atualizacao.dart';
+import 'minha_assinatura.dart';
 import 'minhas_carteiras.dart';
 
 typedef _Dados = ({
@@ -94,6 +95,7 @@ class TelaInicio extends StatelessWidget {
       agora: context.agora,
       avisarGastos: p.avisarGastos,
       avisarSemLancamentos: p.avisarSemLancamentos,
+      planoAcabando: context.repositorio.assinatura?.acabando(context.agora) ?? false,
     );
 
     return Column(
@@ -251,12 +253,31 @@ class TelaInicio extends StatelessWidget {
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
                   leading: Icon(
-                    aviso == Aviso.semLancamentos
-                        ? Icons.edit_calendar_outlined
-                        : Icons.trending_down_rounded,
-                    color: aviso == Aviso.semLancamentos ? c.textoDestaque : c.vermelhoTexto,
+                    switch (aviso) {
+                      Aviso.semLancamentos => Icons.edit_calendar_outlined,
+                      Aviso.planoAcabando => Icons.workspace_premium_outlined,
+                      _ => Icons.trending_down_rounded,
+                    },
+                    color: switch (aviso) {
+                      Aviso.semLancamentos || Aviso.planoAcabando => c.textoDestaque,
+                      _ => c.vermelhoTexto,
+                    },
                   ),
+                  trailing: aviso == Aviso.planoAcabando
+                      ? const Icon(Icons.chevron_right_rounded)
+                      : null,
+                  onTap: aviso == Aviso.planoAcabando
+                      ? () => Navigator.of(context)
+                          ..pop()
+                          ..push(MaterialPageRoute<void>(builder: (_) => const TelaMinhaAssinatura()))
+                      : null,
                   title: Text(switch (aviso) {
+                    Aviso.planoAcabando => context.t(
+                      'Seu plano PRO acaba em ${context.formatos.dataCompleta(context.repositorio.assinatura!.validaAte)}. '
+                          'Toque para renovar.',
+                      'Your PRO plan ends on ${context.formatos.dataCompleta(context.repositorio.assinatura!.validaAte)}. '
+                          'Tap to renew.',
+                    ),
                     Aviso.gastosAcimaDasReceitas => context.t(
                       'Suas despesas deste mês passaram das receitas.',
                       'This month you spent more than you earned.',

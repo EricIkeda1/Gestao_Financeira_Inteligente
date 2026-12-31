@@ -10,3 +10,4 @@ coverage/
 .env
 **/failures/
 neon.json
+node_modules/

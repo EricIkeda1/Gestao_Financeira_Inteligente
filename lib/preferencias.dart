@@ -68,6 +68,11 @@ class Preferencias extends ChangeNotifier {
   set planoComemorado(String? chave) =>
       chave == null ? _loja.remove('plano_comemorado') : _loja.setString('plano_comemorado', chave);
 
+  /// Pix gerado que ainda não se sabe se foi pago.
+  String? get pixPendente => _loja.getString('pix_pendente');
+  set pixPendente(String? id) =>
+      id == null ? _loja.remove('pix_pendente') : _loja.setString('pix_pendente', id);
+
   T _ler<T extends Enum>(String chave, List<T> valores, T padrao) =>
       valores.asNameMap()[_loja.getString(chave)] ?? padrao;
 

@@ -13,6 +13,12 @@ const neonDataApiUrl = String.fromEnvironment(
   defaultValue: 'https://ep-rapid-wave-b60ly5mc.apirest.c-2.sa-east-1.aws.neon.tech/neondb/rest/v1',
 );
 
+/// Serviço que cria e confere os pagamentos por Pix (pasta servico/pix).
+const pagamentosUrl = String.fromEnvironment(
+  'PAGAMENTOS_URL',
+  defaultValue: 'https://br-little-cherry-bm3e6w8t-pix.compute.c-18.us-east-1.aws.neon.tech',
+);
+
 /// O Neon Auth exige um cabeçalho Origin confiável; localhost já vem liberado.
 const origemConfiavel = String.fromEnvironment(
   'NEON_AUTH_ORIGIN',

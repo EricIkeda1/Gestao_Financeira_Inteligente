@@ -111,6 +111,7 @@ class Assinatura {
     required this.periodo,
     required this.cancelada,
     required this.deTeste,
+    this.porPix = false,
     required this.inicio,
     required this.validaAte,
   });
@@ -120,6 +121,7 @@ class Assinatura {
     periodo: j['periodo'] == 'anual' ? Periodo.anual : Periodo.mensal,
     cancelada: j['situacao'] == 'cancelada',
     deTeste: j['origem'] == 'teste',
+    porPix: j['origem'] == 'pix',
     inicio: DateTime.parse(j['inicio'] as String).toLocal(),
     validaAte: DateTime.parse(j['valida_ate'] as String).toLocal(),
   );
@@ -132,6 +134,9 @@ class Assinatura {
 
   /// Ativada à mão no banco, sem pagamento.
   final bool deTeste;
+
+  /// Paga por período: vale até a data e não renova sozinha.
+  final bool porPix;
   final DateTime inicio;
   final DateTime validaAte;
 
@@ -140,9 +145,46 @@ class Assinatura {
   /// Dada de presente no banco, com validade em 2099.
   bool get permanente => validaAte.year >= 2090;
 
+  /// Faltam poucos dias para acabar, e só continua com um novo pagamento.
+  bool acabando(DateTime agora) => porPix && validaAte.difference(agora).inDays < 5;
+
   /// Identifica esta contratação, para comemorar uma vez só.
   String get chave => '$planoId ${inicio.toUtc().toIso8601String()}';
 }
+
+/// Uma cobrança por Pix esperando o pagamento.
+class CobrancaPix {
+  const CobrancaPix({
+    required this.id,
+    required this.centavos,
+    required this.copiaECola,
+    required this.qr,
+    required this.venceEm,
+    required this.deTeste,
+  });
+
+  factory CobrancaPix.deJson(Map<String, dynamic> j) => CobrancaPix(
+    id: j['id'] as String,
+    centavos: j['centavos'] as int,
+    copiaECola: j['copia_e_cola'] as String,
+    qr: j['qr'] as String?,
+    venceEm: DateTime.parse(j['vence_em'] as String).toLocal(),
+    deTeste: j['teste'] as bool,
+  );
+
+  final String id;
+  final int centavos;
+  final String copiaECola;
+
+  /// Imagem PNG em base64.
+  final String? qr;
+  final DateTime venceEm;
+
+  /// Modo de teste do Mercado Pago: aprova sozinho e não cobra.
+  final bool deTeste;
+}
+
+enum SituacaoPix { aguardando, pago, vencido }
 
 enum SituacaoCobranca { paga, estornada, falhou }
 

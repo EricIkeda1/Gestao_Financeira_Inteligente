@@ -402,7 +402,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Forma de pagamento'), findsOneWidget);
     expect(find.text('${rs('95,04')} por ano'), findsOneWidget);
-    await tester.tap(find.text('Pix'));
+    await tester.tap(find.text('Google Play'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Assinar agora'));
     await tester.pumpAndSettle();

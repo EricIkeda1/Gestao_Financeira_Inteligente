@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../dados/modelos.dart';
+import '../dados/pro.dart';
 import '../dados/repositorio.dart';
 import '../escopo.dart';
 import '../importacao/arquivo.dart';
@@ -65,6 +66,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _verCompartilhado();
     _procurarAtualizacao();
     _verNotificacao();
+    _conferirPix();
   }
 
   @override
@@ -103,6 +105,22 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
   /// A novidade aparece no sino. Sem internet, tenta de novo na próxima vez.
   void _procurarAtualizacao() => context.atualizacao.verificar().catchError((_) {});
 
+  /// Quem pagou o Pix e saiu do app antes da confirmação recebe o plano aqui.
+  Future<void> _conferirPix() async {
+    final preferencias = context.preferencias;
+    final repositorio = context.repositorio;
+    final id = preferencias.pixPendente;
+    if (id == null) return;
+    try {
+      final situacao = await repositorio.verPix(id);
+      if (situacao == SituacaoPix.aguardando || preferencias.pixPendente != id) return;
+      preferencias.pixPendente = null;
+      if (situacao == SituacaoPix.pago) await repositorio.recarregar();
+    } catch (_) {
+      // Tenta de novo na próxima vez que o app abrir.
+    }
+  }
+
   /// Busca de novo a carteira e o plano. Sem internet, fica o que já estava.
   void _sincronizar() => _repositorio?.recarregar().catchError((_) {});
 
@@ -118,6 +136,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     final saiu = _saiuEm;
     _saiuEm = null;
     _procurarAtualizacao();
+    _conferirPix();
     if (saiu == null || DateTime.now().difference(saiu).inSeconds < 5) return;
     _sincronizar();
   }

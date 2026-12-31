@@ -98,6 +98,14 @@ String explicarErro(BuildContext context, Object erro) {
       'Isto faz parte dos planos PRO.',
       'This is part of the PRO plans.',
     ),
+    Falha.pixIndisponivel => context.t(
+      'O pagamento por Pix ainda não está disponível. Nada foi cobrado.',
+      'Paying with Pix is not available yet. Nothing was charged.',
+    ),
+    Falha.planoPermanente => context.t(
+      'Seu plano é permanente: não precisa pagar nada.',
+      'Your plan is lifetime: there is nothing to pay.',
+    ),
     Falha.carteiraCheia => context.t(
       'Esta carteira já está com o máximo de pessoas.',
       'This wallet already has the maximum number of people.',

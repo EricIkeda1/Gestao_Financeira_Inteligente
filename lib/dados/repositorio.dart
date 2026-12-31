@@ -149,6 +149,12 @@ abstract class Repositorio extends ChangeNotifier {
   Future<void> cancelarAssinatura();
   Future<List<Cobranca>> cobrancas();
 
+  /// Cria a cobrança; o valor sai da tabela de planos, no banco.
+  Future<CobrancaPix> criarPix(String planoId, Periodo periodo);
+
+  /// Confere no Mercado Pago. Quando está pago, o plano já foi liberado.
+  Future<SituacaoPix> verPix(String id);
+
   /// Apaga o usuário e todos os dados dele. Não tem volta.
   Future<void> excluirUsuario();
 
@@ -161,6 +167,7 @@ class RepositorioNeon extends Repositorio {
     this._sessao, {
     http.Client? cliente,
     this.url = neonDataApiUrl,
+    this.urlPagamentos = pagamentosUrl,
     this.carteiraSalva,
     this.aoTrocarCarteira,
   }) : _http = cliente ?? http.Client() {
@@ -170,6 +177,7 @@ class RepositorioNeon extends Repositorio {
   final Sessao _sessao;
   final http.Client _http;
   final String url;
+  final String urlPagamentos;
 
   /// A carteira que estava aberta da última vez.
   final String? Function()? carteiraSalva;
@@ -364,6 +372,29 @@ class RepositorioNeon extends Repositorio {
   Future<void> cancelarAssinatura() async {
     await _chamar('POST', '/rpc/cancelar_assinatura', corpo: const {});
     await recarregar();
+  }
+
+  @override
+  Future<CobrancaPix> criarPix(String planoId, Periodo periodo) async {
+    final resposta = await _chamar(
+      'POST',
+      '/criar',
+      servidor: urlPagamentos,
+      corpo: {'plano': planoId, 'periodo': periodo.name},
+    );
+    return CobrancaPix.deJson(jsonDecode(utf8.decode(resposta.bodyBytes)) as Map<String, dynamic>);
+  }
+
+  @override
+  Future<SituacaoPix> verPix(String id) async {
+    final resposta = await _chamar(
+      'GET',
+      '/situacao',
+      servidor: urlPagamentos,
+      consulta: {'id': id},
+    );
+    final corpo = jsonDecode(resposta.body) as Map<String, dynamic>;
+    return SituacaoPix.values.byName(corpo['situacao'] as String);
   }
 
   @override
@@ -812,8 +843,9 @@ class RepositorioNeon extends Repositorio {
     String caminho, {
     Map<String, Object> consulta = const {},
     Map<String, Object?>? corpo,
+    String? servidor,
   }) async {
-    var uri = Uri.parse('$url$caminho');
+    var uri = Uri.parse('${servidor ?? url}$caminho');
     if (consulta.isNotEmpty) {
       uri = uri.replace(queryParameters: consulta);
       uri = Uri.parse(uri.toString().replaceAll('+', '%20'));
@@ -859,6 +891,9 @@ class RepositorioNeon extends Repositorio {
       'GF005' || '42501' => Falha.semPermissao,
       'GF006' => Falha.jaParticipa,
       'GF007' => Falha.precisaPro,
+      'GF008' => Falha.pixIndisponivel,
+      'GF009' => Falha.planoPermanente,
+      'GF010' => Falha.muitasTentativas,
       _ when r.statusCode == 401 => Falha.sessaoExpirada,
       _ => Falha.desconhecida,
     };

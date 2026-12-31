@@ -393,7 +393,7 @@ String planoDaConta(BuildContext context) {
 String validadeDaAssinatura(BuildContext context, Assinatura a) {
   if (a.permanente) return context.t('Permanente', 'Lifetime');
   final data = context.formatos.dataCompleta(a.validaAte);
-  return a.cancelada || a.deTeste
+  return a.cancelada || a.deTeste || a.porPix
       ? context.t('Vale até $data', 'Valid until $data')
       : context.t('Renovação: $data', 'Renews: $data');
 }

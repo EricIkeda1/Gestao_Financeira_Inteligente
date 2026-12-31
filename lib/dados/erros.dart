@@ -14,6 +14,8 @@ enum Falha {
   limiteCarteiras,
   precisaFamilia,
   precisaPro,
+  pixIndisponivel,
+  planoPermanente,
   carteiraCheia,
   conviteInvalido,
   jaParticipa,

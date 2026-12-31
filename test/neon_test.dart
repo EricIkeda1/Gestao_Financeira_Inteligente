@@ -333,6 +333,38 @@ void main() {
       }
     });
 
+    test('Pix: cria e confere no serviço de pagamentos, com o login da pessoa', () async {
+      final (repo, pedidos) = await criar(
+        (r) => switch (r.url.path) {
+          '/criar' => _json({
+            'id': 'p1',
+            'centavos': 990,
+            'copia_e_cola': '0002',
+            'qr': null,
+            'vence_em': '2025-11-24T10:00:00Z',
+            'teste': true,
+          }),
+          '/situacao' => _json({'situacao': 'pago'}),
+          _ => null,
+        },
+      );
+      final pix = await repo.criarPix('individual', Periodo.mensal);
+      expect((pix.id, pix.centavos, pix.deTeste), ('p1', 990, true));
+      expect(pedidos.last.url.host, isNot('api'));
+      expect(pedidos.last.headers['Authorization'], startsWith('Bearer '));
+      expect(jsonDecode(pedidos.last.body), {'plano': 'individual', 'periodo': 'mensal'});
+      expect(await repo.verPix('p1'), SituacaoPix.pago);
+      expect(pedidos.last.url.queryParameters, {'id': 'p1'});
+
+      final (bloqueado, _) = await criar(
+        (r) => r.url.path == '/criar' ? _json({'code': 'GF008'}, 400) : null,
+      );
+      await expectLater(
+        bloqueado.criarPix('individual', Periodo.mensal),
+        _falha(Falha.pixIndisponivel),
+      );
+    });
+
     test('operações automáticas: lança o que venceu ao abrir, e só então', () async {
       for (final (proxima, esperado) in [('2020-01-05', 2), ('2099-01-05', 0), (null, 0)]) {
         final (repo, pedidos) = await criar(

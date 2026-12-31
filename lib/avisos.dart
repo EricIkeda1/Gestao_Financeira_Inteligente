@@ -1,7 +1,7 @@
 import 'dados/atualizacao.dart';
 import 'dados/modelos.dart';
 
-enum Aviso { gastosAltos, gastosAcimaDasReceitas, semLancamentos }
+enum Aviso { planoAcabando, gastosAltos, gastosAcimaDasReceitas, semLancamentos }
 
 /// Avisos mostrados no sino. São calculados com os dados do mês atual.
 List<Aviso> calcularAvisos({
@@ -10,7 +10,9 @@ List<Aviso> calcularAvisos({
   required DateTime agora,
   required bool avisarGastos,
   required bool avisarSemLancamentos,
+  bool planoAcabando = false,
 }) => [
+  if (planoAcabando) Aviso.planoAcabando,
   if (avisarGastos && mesAtual.despesas > 0)
     if (mesAtual.despesas > mesAtual.receitas)
       Aviso.gastosAcimaDasReceitas

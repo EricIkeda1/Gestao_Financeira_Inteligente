@@ -737,6 +737,37 @@ class RepositorioFalso extends Repositorio {
   @override
   Future<List<Cobranca>> cobrancas() async => const [];
 
+  SituacaoPix situacaoDoPix = SituacaoPix.aguardando;
+
+  @override
+  Future<CobrancaPix> criarPix(String planoId, Periodo periodo) async {
+    _verificar();
+    return CobrancaPix(
+      id: 'p1',
+      centavos: planos.firstWhere((p) => p.id == planoId).centavosMes,
+      copiaECola: '00020126CODIGO',
+      qr: null,
+      venceEm: agoraFixo.add(const Duration(days: 1)),
+      deTeste: false,
+    );
+  }
+
+  @override
+  Future<SituacaoPix> verPix(String id) async {
+    if (situacaoDoPix == SituacaoPix.pago) {
+      assinatura = Assinatura(
+        planoId: 'individual',
+        periodo: Periodo.mensal,
+        cancelada: false,
+        deTeste: false,
+        porPix: true,
+        inicio: agoraFixo,
+        validaAte: DateTime(2025, 12, 23),
+      );
+    }
+    return situacaoDoPix;
+  }
+
   bool usuarioExcluido = false;
 
   @override
