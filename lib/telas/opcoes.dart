@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../avisos.dart';
 import '../escopo.dart';
 import '../formatos.dart';
 import '../preferencias.dart';
@@ -50,16 +51,6 @@ class TelaOpcoes extends StatelessWidget {
                   'Send Excel, CSV, SQLite or a bank statement.',
                 ),
                 aoTocar: () => _abrir(context, const TelaImportar()),
-              ),
-              ItemOpcao(
-                icone: Icons.ios_share_rounded,
-                nome: context.t('Exportar dados', 'Export data'),
-                detalhe: context.t(
-                  'Excel ou SQLite, para o Drive, e-mail ou WhatsApp.',
-                  'Excel or SQLite, to Drive, email or WhatsApp.',
-                ),
-                selo: const Selo('PRO'),
-                aoTocar: () => _abrir(context, const TelaExportar()),
               ),
               ItemOpcao(
                 icone: Icons.edit_square,
@@ -216,6 +207,16 @@ class TelaOpcoes extends StatelessWidget {
       aoTocar: () => _abrir(context, const TelaMinhasCarteiras()),
       ultimo: true,
     );
+    final exportar = ItemOpcao(
+      icone: Icons.ios_share_rounded,
+      nome: context.t('Exportar dados', 'Export data'),
+      detalhe: context.t(
+        'Excel ou SQLite, para o Drive, e-mail ou WhatsApp.',
+        'Excel or SQLite, to Drive, email or WhatsApp.',
+      ),
+      selo: repositorio.podeExportar ? null : const Selo('PRO'),
+      aoTocar: () => _abrir(context, const TelaExportar()),
+    );
     if (assinatura == null) {
       return [
         SecaoOpcoes(context.t('Assinatura', 'Subscription')),
@@ -230,6 +231,7 @@ class TelaOpcoes extends StatelessWidget {
           selo: const Selo('PRO'),
           aoTocar: () => _abrir(context, const TelaPlanos()),
         ),
+        exportar,
         carteiras,
       ];
     }
@@ -258,6 +260,7 @@ class TelaOpcoes extends StatelessWidget {
               ),
         aoTocar: () => _abrir(context, const TelaCarteiraCompartilhada()),
       ),
+      exportar,
       carteiras,
     ];
   }
@@ -389,9 +392,72 @@ class TelaNotificacoes extends StatelessWidget {
               value: p.avisarSemLancamentos,
               onChanged: (v) => p.avisarSemLancamentos = v,
             ),
+            if (context.atualizacao.suportada) const _AvisoDeVersao(),
           ],
         ),
       ),
     );
   }
+}
+
+/// O aviso que o Android mostra com o app fechado. A escolha fica guardada no
+/// Android, porque a própria notificação tem um botão para desativar.
+class _AvisoDeVersao extends StatefulWidget {
+  const _AvisoDeVersao();
+
+  @override
+  State<_AvisoDeVersao> createState() => _AvisoDeVersaoState();
+}
+
+class _AvisoDeVersaoState extends State<_AvisoDeVersao> {
+  bool? _ligado;
+
+  /// A pessoa pode ter ido liberar as notificações nos ajustes do Android.
+  late final AppLifecycleListener _ciclo;
+
+  @override
+  void initState() {
+    super.initState();
+    _ciclo = AppLifecycleListener(onResume: _ler);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ler());
+  }
+
+  @override
+  void dispose() {
+    _ciclo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _ler() async {
+    if (!mounted) return;
+    final ligado = await context.atualizacao.avisosLigados();
+    if (mounted) setState(() => _ligado = ligado);
+  }
+
+  Future<void> _mudar(bool ligado) async {
+    final atualizacao = context.atualizacao;
+    final ingles = context.preferencias.idioma == Idioma.ingles;
+    setState(() => _ligado = ligado);
+    try {
+      await atualizacao.ligarAvisos(ligados: ligado);
+      if (ligado) await avisarVersaoNova(atualizacao, ingles: ingles);
+    } catch (erro) {
+      if (mounted) avisar(context, explicarErro(context, erro));
+    }
+    await _ler();
+  }
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(context.t('Atualizações do app', 'App updates')),
+    subtitle: Text(
+      context.t(
+        'Notificação do Android quando sai uma versão nova. Desligada, a novidade aparece só no sino.',
+        'Android notification when a new version comes out. When off, it only shows on the bell.',
+      ),
+    ),
+    value: _ligado ?? true,
+    onChanged: _ligado == null ? null : _mudar,
+  );
 }
