@@ -487,16 +487,17 @@ void main() {
     expect(find.text('Cancelar assinatura'), findsNothing);
   });
 
-  testWidgets('importar dados aparece no botão + e no topo das opções', (tester) async {
+  testWidgets('importar dados fica na seção Dados das opções, e não no botão +', (tester) async {
     await abrirApp(tester);
     await tester.tap(find.byTooltip('Adicionar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Importar dados'));
+    expect(find.text('Receita'), findsOneWidget);
+    expect(find.text('Importar dados'), findsNothing);
+    await tester.tapAt(const Offset(200, 60));
     await tester.pumpAndSettle();
-    expect(find.text('Escolher arquivo'), findsOneWidget);
-    await tester.voltar();
     await tester.tap(find.text('Mais'));
     await tester.pumpAndSettle();
+    expect(find.text('Dados'), findsOneWidget);
     await tester.tap(find.text('Importar dados'));
     await tester.pumpAndSettle();
     expect(find.text('Escolher arquivo'), findsOneWidget);
