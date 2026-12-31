@@ -23,7 +23,12 @@ abstract class Repositorio extends ChangeNotifier {
   }
 
   Future<List<ResumoMes>> evolucao(DateTime ate, int meses);
-  Future<List<TotalCategoria>> porCategoria(DateTime mes, Tipo tipo);
+
+  /// Um total por ano, terminando em [ate]; o mês de cada um é janeiro.
+  Future<List<ResumoMes>> evolucaoAnual(int ate, int anos);
+
+  /// Soma [meses] a partir de [mes]: 12, começando em janeiro, dá o ano.
+  Future<List<TotalCategoria>> porCategoria(DateTime mes, Tipo tipo, {int meses = 1});
   Future<List<Movimento>> movimentos(FiltroMovimentos filtro, {int limite = 50, int pular = 0});
   Future<void> salvarMovimento(Movimento m);
   Future<void> excluirMovimento(String id);
@@ -334,12 +339,24 @@ class RepositorioNeon extends Repositorio {
   }
 
   @override
-  Future<List<TotalCategoria>> porCategoria(DateTime mes, Tipo tipo) async {
+  Future<List<ResumoMes>> evolucaoAnual(int ate, int anos) async {
+    await _pronto();
+    final linhas = await _rpc('resumo_anual', {
+      'p_ate': ate,
+      'p_anos': anos,
+      'p_carteira': _carteiraId!,
+    });
+    return [for (final l in linhas) ResumoMes.deJson(l)];
+  }
+
+  @override
+  Future<List<TotalCategoria>> porCategoria(DateTime mes, Tipo tipo, {int meses = 1}) async {
     await _pronto();
     final linhas = await _rpc('resumo_categorias', {
       'p_mes': dataIso(mes),
       'p_tipo': tipo.name,
       'p_carteira': _carteiraId!,
+      'p_meses': meses,
     });
     return [for (final l in linhas) TotalCategoria.deJson(l)];
   }

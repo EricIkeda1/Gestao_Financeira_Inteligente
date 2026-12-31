@@ -160,8 +160,25 @@ class RepositorioFalso extends Repositorio {
   }
 
   @override
-  Future<List<TotalCategoria>> porCategoria(DateTime mes, Tipo tipo) async {
+  Future<List<ResumoMes>> evolucaoAnual(int ate, int anos) async {
     _verificar();
+    int somar(Tipo tipo, int ano) => itens
+        .where((m) => m.tipo == tipo && m.quando.year == ano)
+        .fold(0, (s, m) => s + m.centavos);
+    return [
+      for (var ano = ate - anos + 1; ano <= ate; ano++)
+        ResumoMes(
+          mes: DateTime(ano),
+          receitas: somar(Tipo.receita, ano),
+          despesas: somar(Tipo.despesa, ano),
+        ),
+    ];
+  }
+
+  @override
+  Future<List<TotalCategoria>> porCategoria(DateTime mes, Tipo tipo, {int meses = 1}) async {
+    _verificar();
+    bool dentro(DateTime d) => !d.isBefore(mes) && d.isBefore(somarMeses(mes, meses));
     final totais = [
       for (final c in categorias)
         TotalCategoria(
@@ -169,7 +186,7 @@ class RepositorioFalso extends Repositorio {
           nome: c.nome,
           icone: c.icone,
           centavos: itens
-              .where((m) => m.categoriaId == c.id && m.tipo == tipo && _noMes(m, mes))
+              .where((m) => m.categoriaId == c.id && m.tipo == tipo && dentro(m.quando))
               .fold(0, (s, m) => s + m.centavos),
         ),
     ];

@@ -109,11 +109,20 @@ class SerieDeBarras {
 
 /// Colunas por mês, com uma ou duas séries. Tocar em um mês mostra os valores.
 class BarrasMensais extends StatefulWidget {
-  const BarrasMensais({super.key, required this.meses, required this.series, this.altura = 180});
+  const BarrasMensais({
+    super.key,
+    required this.meses,
+    required this.series,
+    this.altura = 180,
+    this.porAno = false,
+  });
 
   final List<ResumoMes> meses;
   final List<SerieDeBarras> series;
   final double altura;
+
+  /// Cada coluna é um ano, e não um mês.
+  final bool porAno;
 
   @override
   State<BarrasMensais> createState() => _BarrasMensaisState();
@@ -143,6 +152,7 @@ class _BarrasMensaisState extends State<BarrasMensais> {
     const alturaMeses = 28.0;
     final alturaBarras = widget.altura - alturaMeses;
     final tocado = _tocado;
+    String periodo(ResumoMes m) => widget.porAno ? '${m.mes.year}' : f.mesAno(m.mes);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,7 +189,7 @@ class _BarrasMensaisState extends State<BarrasMensais> {
                         child: Semantics(
                           button: true,
                           label: [
-                            f.mesAno(m.mes),
+                            periodo(m),
                             for (final s in widget.series) '${s.nome} ${f.dinheiro(s.valor(m))}',
                           ].join(', '),
                           excludeSemantics: true,
@@ -194,16 +204,21 @@ class _BarrasMensaisState extends State<BarrasMensais> {
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     for (final s in widget.series)
-                                      Container(
-                                        width: widget.series.length == 1 ? 26 : 13,
-                                        height: alturaBarras * s.valor(m) / topo,
-                                        margin: const EdgeInsets.symmetric(horizontal: 1),
-                                        decoration: BoxDecoration(
-                                          color: tocado == null || tocado == i
-                                              ? s.cor
-                                              : s.cor.withValues(alpha: .4),
-                                          borderRadius: const BorderRadius.vertical(
-                                            top: Radius.circular(3),
+                                      // Com 12 meses, as barras afinam para caber.
+                                      Flexible(
+                                        child: Container(
+                                          constraints: BoxConstraints(
+                                            maxWidth: widget.series.length == 1 ? 26 : 13,
+                                          ),
+                                          height: alturaBarras * s.valor(m) / topo,
+                                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                                          decoration: BoxDecoration(
+                                            color: tocado == null || tocado == i
+                                                ? s.cor
+                                                : s.cor.withValues(alpha: .4),
+                                            borderRadius: const BorderRadius.vertical(
+                                              top: Radius.circular(3),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -212,10 +227,15 @@ class _BarrasMensaisState extends State<BarrasMensais> {
                                 SizedBox(
                                   height: alturaMeses,
                                   child: Center(
-                                    child: Text(
-                                      f.mesCurtoMaiusculo(m.mes),
-                                      textScaler: TextScaler.noScaling,
-                                      style: const TextStyle(fontSize: 12),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        widget.porAno
+                                            ? '${m.mes.year}'
+                                            : f.mesCurtoMaiusculo(m.mes),
+                                        textScaler: TextScaler.noScaling,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -235,7 +255,7 @@ class _BarrasMensaisState extends State<BarrasMensais> {
             padding: const EdgeInsets.only(top: 4, left: larguraEixo),
             child: Text(
               [
-                f.mesAno(widget.meses[tocado].mes),
+                periodo(widget.meses[tocado]),
                 for (final s in widget.series)
                   '${s.nome} ${f.dinheiro(s.valor(widget.meses[tocado]))}',
               ].join('  •  '),

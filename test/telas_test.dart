@@ -157,6 +157,38 @@ void main() {
     expect(find.text('- ${rs('450,00')}'), findsOneWidget);
   });
 
+  testWidgets('Relatórios por ano: totais, categorias e comparação', (tester) async {
+    await abrirApp(tester);
+    await tester.tap(find.text('Relatórios').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anual'));
+    await tester.pumpAndSettle();
+    expect(find.text('2025'), findsOneWidget);
+    // Receitas e despesas de julho a novembro.
+    expect(find.text(rs('26.495,00')), findsWidgets);
+    expect(find.text(rs('11.060,00')), findsOneWidget);
+    expect(find.text(rs('15.435,00')), findsOneWidget);
+    expect(find.text(rs('1.005,45')), findsOneWidget, reason: 'despesas divididas por 11 meses');
+    expect(find.text('Dez'), findsOneWidget);
+
+    await tester.tap(find.text('Categorias'));
+    await tester.pumpAndSettle();
+    expect(find.text(rs('10.620,00')), findsOneWidget, reason: 'Mercado no ano');
+
+    await tester.tap(find.text('Evolução'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saldo de cada ano'), findsOneWidget);
+    expect(find.text('2021'), findsWidgets);
+    expect(find.text(rs('15.435,00')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Ano anterior'));
+    await tester.pumpAndSettle();
+    expect(find.text('2020'), findsWidgets);
+    await tester.tap(find.text('Mensal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Novembro 2024'), findsWidgets);
+  });
+
   testWidgets('Opções: idioma, moeda e sair', (tester) async {
     await abrirApp(tester);
     await tester.tap(find.text('Mais'));
@@ -647,6 +679,10 @@ void main() {
     await abrirApp(tester, tela: const Size(320, 640));
     for (final aba in ['Movimentos', 'Relatórios']) {
       await tester.tap(find.text(aba).last);
+      await tester.pumpAndSettle();
+    }
+    for (final periodo in ['Anual', 'Mensal']) {
+      await tester.tap(find.text(periodo));
       await tester.pumpAndSettle();
     }
     await tester.tap(find.text('Categorias'));

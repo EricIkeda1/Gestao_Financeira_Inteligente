@@ -27,6 +27,7 @@ class TelaRelatorios extends StatefulWidget {
 
 class _TelaRelatoriosState extends State<TelaRelatorios> {
   _Visao _visao = _Visao.geral;
+  bool _anual = false;
   Tipo _tipo = Tipo.despesa;
 
   @override
@@ -46,9 +47,37 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
             aoEscolher: (v) => setState(() => _visao = v),
           ),
           const SizedBox(height: 14),
-          SeletorDeMes(mes: widget.mes, aoMudar: widget.aoMudarMes, setas: false),
+          Capsulas<bool>(
+            opcoes: {
+              false: context.t('Mensal', 'Monthly'),
+              true: context.t('Anual', 'Yearly'),
+            },
+            escolhida: _anual,
+            aoEscolher: (v) => setState(() => _anual = v),
+          ),
+          const SizedBox(height: 14),
+          if (_anual)
+            _SeletorDeAno(
+              ano: widget.mes.year,
+              aoMudar: (ano) => widget.aoMudarMes(DateTime(ano, widget.mes.month)),
+            )
+          else
+            SeletorDeMes(mes: widget.mes, aoMudar: widget.aoMudarMes, setas: false),
           const SizedBox(height: 18),
           switch (_visao) {
+            // Dois anos, para comparar o escolhido com o anterior.
+            _Visao.geral when _anual => Carregador<List<ResumoMes>>(
+              key: const ValueKey('geral-ano'),
+              chave: widget.mes.year,
+              buscar: () => context.repositorio.evolucao(DateTime(widget.mes.year, 12), 24),
+              construir: _geralDoAno,
+            ),
+            _Visao.evolucao when _anual => Carregador<List<ResumoMes>>(
+              key: const ValueKey('evolucao-ano'),
+              chave: widget.mes.year,
+              buscar: () => context.repositorio.evolucaoAnual(widget.mes.year, 5),
+              construir: _evolucao,
+            ),
             _Visao.geral => Carregador<List<ResumoMes>>(
               key: const ValueKey('geral'),
               chave: widget.mes,
@@ -70,41 +99,10 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
 
   Widget _geral(BuildContext context, List<ResumoMes> meses) {
     final c = context.cores;
-    final f = context.formatos;
-    final atual = meses.last;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Flexible(
-              flex: 5,
-              child: FittedBox(child: Rosca(resumo: atual)),
-            ),
-            const SizedBox(width: 20),
-            Flexible(
-              flex: 4,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Legenda(
-                    cor: c.verde,
-                    nome: context.t('Receitas', 'Income'),
-                    valor: f.dinheiro(atual.receitas),
-                    parte: f.porcentagem(atual.receitas, atual.total),
-                  ),
-                  const SizedBox(height: 14),
-                  _Legenda(
-                    cor: c.rosa,
-                    nome: context.t('Despesas', 'Expenses'),
-                    valor: f.dinheiro(atual.despesas),
-                    parte: f.porcentagem(atual.despesas, atual.total),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        _RoscaComLegenda(resumo: meses.last),
         const SizedBox(height: 24),
         _Subtitulo(
           context.t('Evolução mensal', 'Monthly trend'),
@@ -125,6 +123,75 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
     );
   }
 
+  Widget _geralDoAno(BuildContext context, List<ResumoMes> doisAnos) {
+    final c = context.cores;
+    final f = context.formatos;
+    ResumoMes somar(Iterable<ResumoMes> meses) => ResumoMes(
+      mes: meses.first.mes,
+      receitas: meses.fold(0, (s, m) => s + m.receitas),
+      despesas: meses.fold(0, (s, m) => s + m.despesas),
+    );
+    final anterior = somar(doisAnos.take(12));
+    final meses = doisAnos.skip(12).toList();
+    final ano = somar(meses);
+    // No ano atual, os meses que ainda não chegaram não entram na média.
+    final hoje = context.agora;
+    final decorridos = ano.mes.year == hoje.year ? hoje.month : 12;
+    final variacao = f.variacao(anterior.saldo, ano.saldo);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _RoscaComLegenda(resumo: ano),
+        const SizedBox(height: 18),
+        _LinhaDoAno(
+          nome: context.t('Saldo do ano', 'Balance for the year'),
+          valor: f.dinheiro(ano.saldo),
+          cor: ano.saldo < 0 ? c.vermelhoTexto : c.verdeTexto,
+          detalhe: variacao == null
+              ? null
+              : context.t(
+                  '$variacao em relação a ${anterior.mes.year}',
+                  '$variacao compared with ${anterior.mes.year}',
+                ),
+        ),
+        const Divider(),
+        _LinhaDoAno(
+          nome: context.t('Média de receitas por mês', 'Average monthly income'),
+          valor: f.dinheiro((ano.receitas / decorridos).round()),
+        ),
+        const Divider(),
+        _LinhaDoAno(
+          nome: context.t('Média de despesas por mês', 'Average monthly expenses'),
+          valor: f.dinheiro((ano.despesas / decorridos).round()),
+        ),
+        const SizedBox(height: 24),
+        _Subtitulo(
+          context.t('Mês a mês', 'Month by month'),
+          context.t(
+            'Receitas e despesas de ${ano.mes.year}',
+            'Income and expenses in ${ano.mes.year}',
+          ),
+        ),
+        const SizedBox(height: 12),
+        BarrasMensais(
+          meses: meses,
+          series: [
+            SerieDeBarras(
+              nome: context.t('Receitas', 'Income'),
+              cor: c.verde,
+              valor: (m) => m.receitas,
+            ),
+            SerieDeBarras(
+              nome: context.t('Despesas', 'Expenses'),
+              cor: c.rosa,
+              valor: (m) => m.despesas,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _categorias(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -138,14 +205,18 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
       ),
       const SizedBox(height: 12),
       Carregador<List<TotalCategoria>>(
-        key: ValueKey(_tipo),
-        chave: widget.mes,
-        buscar: () => context.repositorio.porCategoria(widget.mes, _tipo),
+        key: ValueKey((_tipo, _anual)),
+        chave: _anual ? widget.mes.year : widget.mes,
+        buscar: () => _anual
+            ? context.repositorio.porCategoria(DateTime(widget.mes.year), _tipo, meses: 12)
+            : context.repositorio.porCategoria(widget.mes, _tipo),
         construir: (context, totais) {
           if (totais.isEmpty) {
             return Recado(
               icone: Icons.pie_chart_outline_rounded,
-              texto: context.t('Nada lançado neste mês.', 'Nothing added this month.'),
+              texto: _anual
+                  ? context.t('Nada lançado neste ano.', 'Nothing added this year.')
+                  : context.t('Nada lançado neste mês.', 'Nothing added this month.'),
             );
           }
           final soma = totais.fold(0, (s, t) => s + t.centavos);
@@ -173,7 +244,9 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
       children: [
         _Subtitulo(
           context.t('Receitas e despesas', 'Income and expenses'),
-          context.t('Últimos 6 meses', 'Last 6 months'),
+          _anual
+              ? context.t('Últimos 5 anos', 'Last 5 years')
+              : context.t('Últimos 6 meses', 'Last 6 months'),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -187,6 +260,7 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
         BarrasMensais(
           meses: meses,
           altura: 210,
+          porAno: _anual,
           series: [
             SerieDeBarras(
               nome: context.t('Receitas', 'Income'),
@@ -202,7 +276,9 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
         ),
         const SizedBox(height: 20),
         Text(
-          context.t('Saldo de cada mês', 'Balance by month'),
+          _anual
+              ? context.t('Saldo de cada ano', 'Balance by year')
+              : context.t('Saldo de cada mês', 'Balance by month'),
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 6),
@@ -211,7 +287,7 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
               children: [
-                Expanded(child: Text(f.mesAno(m.mes))),
+                Expanded(child: Text(_anual ? '${m.mes.year}' : f.mesAno(m.mes))),
                 Text(
                   f.dinheiro(m.saldo),
                   style: TextStyle(
@@ -227,6 +303,129 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
       ],
     );
   }
+}
+
+/// "‹ 2025 ›"
+class _SeletorDeAno extends StatelessWidget {
+  const _SeletorDeAno({required this.ano, required this.aoMudar});
+  final int ano;
+  final ValueChanged<int> aoMudar;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.chevron_left_rounded, size: 30),
+          tooltip: context.t('Ano anterior', 'Previous year'),
+          onPressed: ano > 2000 ? () => aoMudar(ano - 1) : null,
+        ),
+        Container(
+          width: 150,
+          constraints: const BoxConstraints(minHeight: 46),
+          alignment: Alignment.center,
+          decoration: ShapeDecoration(
+            color: c.barra,
+            shape: StadiumBorder(side: BorderSide(color: c.linha)),
+          ),
+          child: Text(
+            '$ano',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.chevron_right_rounded, size: 30),
+          tooltip: context.t('Próximo ano', 'Next year'),
+          onPressed: ano < 2099 ? () => aoMudar(ano + 1) : null,
+        ),
+      ],
+    );
+  }
+}
+
+class _RoscaComLegenda extends StatelessWidget {
+  const _RoscaComLegenda({required this.resumo});
+  final ResumoMes resumo;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.cores;
+    final f = context.formatos;
+    return Row(
+      children: [
+        Flexible(
+          flex: 5,
+          child: FittedBox(child: Rosca(resumo: resumo)),
+        ),
+        const SizedBox(width: 20),
+        Flexible(
+          flex: 4,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Legenda(
+                cor: c.verde,
+                nome: context.t('Receitas', 'Income'),
+                valor: f.dinheiro(resumo.receitas),
+                parte: f.porcentagem(resumo.receitas, resumo.total),
+              ),
+              const SizedBox(height: 14),
+              _Legenda(
+                cor: c.rosa,
+                nome: context.t('Despesas', 'Expenses'),
+                valor: f.dinheiro(resumo.despesas),
+                parte: f.porcentagem(resumo.despesas, resumo.total),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LinhaDoAno extends StatelessWidget {
+  const _LinhaDoAno({required this.nome, required this.valor, this.detalhe, this.cor});
+  final String nome;
+  final String valor;
+  final String? detalhe;
+  final Color? cor;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(nome),
+                if (detalhe case final detalhe?)
+                  Text(
+                    detalhe,
+                    style: TextStyle(fontSize: 13, color: context.cores.textoSuave),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 2,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(valor, style: TextStyle(fontWeight: FontWeight.w700, color: cor)),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Subtitulo extends StatelessWidget {

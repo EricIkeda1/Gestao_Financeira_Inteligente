@@ -60,6 +60,8 @@ class TelaInicio extends StatelessWidget {
     child: Coluna(
       child: RefreshIndicator(
         onRefresh: () async {
+          // Puxar para baixo também procura versão nova, para o sino.
+          context.atualizacao.verificar(agora: true).ignore();
           try {
             await context.repositorio.recarregar();
           } catch (erro) {

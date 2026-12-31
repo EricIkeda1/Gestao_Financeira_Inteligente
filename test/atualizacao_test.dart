@@ -69,7 +69,7 @@ void main() {
     final a = criar(17);
     await a.verificar();
     await a.verificar();
-    expect(pedidos, 1, reason: 'no máximo uma vez por hora');
+    expect(pedidos, 1, reason: 'não repete logo em seguida');
     expect(a.temNova, isFalse);
   });
 }

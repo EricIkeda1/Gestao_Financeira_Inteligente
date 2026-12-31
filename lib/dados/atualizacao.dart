@@ -61,12 +61,13 @@ class Atualizacao extends ChangeNotifier {
   bool get deTeste => instalada == 0;
   bool get temNova => suportada && !deTeste && (publicada?.numero ?? 0) > instalada;
 
-  /// Sem [agora], procura no máximo uma vez por hora, e nunca em versão de teste.
+  /// Sem [agora], espera dois minutos entre uma busca e outra, e não procura em
+  /// versão de teste.
   Future<void> verificar({bool agora = false}) async {
     if (!suportada || verificando) return;
     if (!agora) {
       final ultima = _verificadaEm;
-      if (deTeste || ultima != null && DateTime.now().difference(ultima).inMinutes < 60) return;
+      if (deTeste || ultima != null && DateTime.now().difference(ultima).inMinutes < 2) return;
     }
     verificando = true;
     notifyListeners();

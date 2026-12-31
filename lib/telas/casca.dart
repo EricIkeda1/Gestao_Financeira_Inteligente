@@ -89,9 +89,9 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _verCompartilhado();
     final saiu = _saiuEm;
     _saiuEm = null;
+    _procurarAtualizacao();
     if (saiu == null || DateTime.now().difference(saiu).inSeconds < 5) return;
     _sincronizar();
-    _procurarAtualizacao();
   }
 
   /// Mostra a tela de "plano ativado" uma vez para cada assinatura nova.
@@ -138,6 +138,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
           aoAbrirMais: () {
             Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TelaOpcoes()));
             _sincronizar();
+            _procurarAtualizacao();
           },
         ),
       ),

@@ -11,7 +11,7 @@ App em Flutter para controlar receitas e despesas, com banco de dados Neon (Post
 - **Início**: receitas, despesas e saldo do mês, atalhos e últimos movimentos.
 - **Adicionar e editar** receitas e despesas, com categoria, descrição, data e hora.
 - **Movimentos**: agrupados por dia, com busca e filtros por tipo, mês e categoria.
-- **Relatórios**: visão geral, gastos por categoria e evolução mensal.
+- **Relatórios**: visão geral, gastos por categoria e evolução, por mês ou por ano.
 - **Opções**: categorias, moeda, data e hora, transferências entre contas, tema, cor, idioma, avisos,
   planos, atualização e minha conta (nome, senha e exclusão).
 - **Carteiras**: separe os gastos e convide pessoas por código, como administrador, editor ou
