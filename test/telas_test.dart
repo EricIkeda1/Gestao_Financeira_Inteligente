@@ -222,6 +222,61 @@ void main() {
     expect(find.text('Saldo do mês'), findsOneWidget);
   });
 
+  testWidgets('arrastar para o lado troca de tela, na ordem do menu', (tester) async {
+    await abrirApp(tester);
+    final titulo = find.descendant(of: find.byType(AppBar), matching: find.byType(Text));
+    Future<void> arrastar(double x, {double y = 0}) async {
+      await tester.dragFrom(const Offset(195, 420), Offset(x, y));
+      await tester.pumpAndSettle();
+    }
+
+    await arrastar(-60);
+    expect(find.text('Olá, Eric! 👋'), findsOneWidget, reason: 'arraste curto volta');
+    await arrastar(180);
+    expect(find.text('Olá, Eric! 👋'), findsOneWidget, reason: 'não há nada à esquerda');
+    await arrastar(30, y: -200);
+    expect(find.byType(TelaInicio), findsOneWidget, reason: 'rolar a tela não troca');
+
+    await arrastar(-180);
+    expect(find.byType(TelaInicio), findsNothing);
+    expect(titulo, findsWidgets);
+    expect(tester.widget<Text>(titulo.first).data, 'Movimentos');
+    await arrastar(-180);
+    expect(tester.widget<Text>(titulo.first).data, 'Relatórios');
+
+    // Depois da última vem o Mais, e dele dá para voltar arrastando.
+    await arrastar(-180);
+    expect(find.text('Importar dados'), findsOneWidget);
+    await arrastar(180);
+    expect(find.text('Importar dados'), findsNothing);
+    expect(tester.widget<Text>(titulo.first).data, 'Relatórios');
+
+    // Um movimento rápido e curto também troca.
+    await tester.flingFrom(const Offset(150, 420), const Offset(70, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(titulo.first).data, 'Movimentos');
+    await arrastar(180);
+    expect(find.byType(TelaInicio), findsOneWidget);
+  });
+
+  testWidgets('com o dedo na tela, a vizinha aparece ao lado', (tester) async {
+    await abrirApp(tester);
+    final dedo = await tester.startGesture(const Offset(300, 420));
+    await dedo.moveBy(const Offset(-30, 0));
+    await dedo.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    expect(find.byType(TelaInicio), findsOneWidget);
+    expect(find.byType(TelaMovimentos), findsOneWidget);
+    final distancia =
+        tester.getTopLeft(find.byType(TelaMovimentos)).dx -
+        tester.getTopLeft(find.byType(TelaInicio)).dx;
+    expect(distancia, moreOrLessEquals(390, epsilon: 1));
+    await dedo.moveBy(const Offset(120, 0));
+    await dedo.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(TelaMovimentos), findsNothing);
+  });
+
   testWidgets('Opções: idioma, moeda e sair', (tester) async {
     await abrirApp(tester);
     await tester.tap(find.text('Mais'));

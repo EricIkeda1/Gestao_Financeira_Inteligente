@@ -36,6 +36,15 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
 
   void _mudarMes(DateTime mes) => setState(() => _mes = mes);
 
+  void _abrirMais() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const VoltarArrastando(child: TelaOpcoes())),
+    );
+    _sincronizar();
+    _procurarAtualizacao();
+  }
+
   Repositorio? _repositorio;
   DateTime? _saiuEm;
 
@@ -141,6 +150,11 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
       child: Scaffold(
         body: AbasAnimadas(
           indice: _aba,
+          aoMudar: _irPara,
+          aoAproximar: (aba) {
+            if (_visitadas.add(aba)) setState(() {});
+          },
+          aoPassarDoFim: _abrirMais,
           abas: [
             TelaInicio(mes: _mes, aoMudarMes: _mudarMes, aoAbrirAba: _irPara),
             if (_visitadas.contains(1)) TelaMovimentos(aoVoltar: voltar) else const SizedBox(),
@@ -154,11 +168,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
           aba: _aba,
           aoEscolher: _irPara,
           aoAdicionar: () => _escolherLancamento(context),
-          aoAbrirMais: () {
-            Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const TelaOpcoes()));
-            _sincronizar();
-            _procurarAtualizacao();
-          },
+          aoAbrirMais: _abrirMais,
         ),
       ),
     );
