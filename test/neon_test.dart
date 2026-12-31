@@ -332,6 +332,53 @@ void main() {
       }
     });
 
+    test('importação: confere repetidos, grava em partes e lê o histórico', () async {
+      final (repo, pedidos) = await criar(
+        (r) => switch (r.url.path) {
+          '/rest/v1/rpc/conferir_importacao' => _json([0, 2]),
+          '/rest/v1/rpc/importar_movimentos' => _json(1),
+          '/rest/v1/importacoes' => _json([
+            {
+              'id': 'i1',
+              'arquivo': 'a.xlsx',
+              'quantidade': 2,
+              'criada_em': '2025-11-23T12:00:00+00:00',
+            },
+          ]),
+          _ => null,
+        },
+      );
+      final itens = [
+        for (var i = 0; i < 5001; i++)
+          ItemImportado(
+            tipo: Tipo.despesa,
+            centavos: 1050,
+            descricao: 'item $i',
+            quando: DateTime(2025, 11, 23),
+            categoria: 'Mercado',
+          ),
+      ];
+      expect(await repo.repetidos(itens), {0, 2, 5000, 5002});
+      await repo.importar('a.xlsx', itens);
+      final envios = [
+        for (final p in pedidos)
+          if (p.url.path.endsWith('importar_movimentos')) jsonDecode(p.body) as Map,
+      ];
+      expect([for (final e in envios) e['p_arquivo']], ['a.xlsx (1)', 'a.xlsx (2)']);
+      expect([for (final e in envios) (e['p_itens'] as List).length], [5000, 1]);
+      expect(envios.first['p_id'], isNot(envios.last['p_id']));
+      expect(envios.first['p_id'], matches(RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\$')));
+      expect((envios.first['p_itens'] as List).first, {
+        'tipo': 'despesa',
+        'valor': '10.50',
+        'descricao': 'item 0',
+        'data_hora': '2025-11-23T00:00:00',
+        'categoria': 'Mercado',
+        'icone': null,
+      });
+      expect((await repo.importacoes()).single.quantidade, 2);
+    });
+
     test('token recusado é renovado e a chamada repetida', () async {
       var recusas = 0;
       final (repo, _) = await criar((r) {

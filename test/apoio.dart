@@ -200,6 +200,62 @@ class RepositorioFalso extends Repositorio {
     return achados.skip(pular).take(limite).toList();
   }
 
+  List<Importacao> historico = [];
+  final _importados = <String, List<Movimento>>{};
+
+  @override
+  Future<Set<int>> repetidos(List<ItemImportado> novos) async => {
+    for (final (i, n) in novos.indexed)
+      if (itens.any(
+        (m) =>
+            m.tipo == n.tipo &&
+            m.centavos == n.centavos &&
+            m.descricao == n.descricao &&
+            dataIso(m.quando) == dataIso(n.quando),
+      ))
+        i,
+  };
+
+  @override
+  Future<void> importar(String arquivo, List<ItemImportado> novos) async {
+    _verificar();
+    final id = 'imp${historico.length}';
+    _importados[id] = [
+      for (final (i, n) in novos.indexed)
+        Movimento(
+          id: '$id-$i',
+          tipo: n.tipo,
+          centavos: n.centavos,
+          descricao: n.descricao,
+          quando: n.quando,
+          categoriaId: categorias
+              .where((c) => c.tipo == n.tipo && c.nome == n.categoria)
+              .firstOrNull
+              ?.id,
+        ),
+    ];
+    itens.addAll(_importados[id]!);
+    historico = [
+      Importacao(id: id, arquivo: arquivo, quantidade: novos.length, quando: agoraFixo),
+      ...historico,
+    ];
+    notifyListeners();
+  }
+
+  @override
+  Future<List<Importacao>> importacoes() async => historico;
+
+  @override
+  Future<void> desfazerImportacao(String id) async {
+    final ids = {for (final m in _importados[id]!) m.id};
+    itens.removeWhere((m) => ids.contains(m.id));
+    historico = [
+      for (final i in historico)
+        if (i.id != id) i,
+    ];
+    notifyListeners();
+  }
+
   @override
   Future<void> salvarMovimento(Movimento m) async {
     _verificar();

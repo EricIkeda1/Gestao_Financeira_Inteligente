@@ -10,6 +10,7 @@ import '../widgets/itens_opcoes.dart';
 import 'atualizacao.dart';
 import 'carteira_compartilhada.dart';
 import 'categorias.dart';
+import 'importar.dart';
 import 'minha_assinatura.dart';
 import 'minha_conta.dart';
 import 'minhas_carteiras.dart';
@@ -73,6 +74,15 @@ class TelaOpcoes extends StatelessWidget {
                 icone: Icons.calendar_today_outlined,
                 nome: context.t('Formato de data e hora', 'Date and time format'),
                 aoTocar: () => _abrir(context, const TelaDataHora()),
+              ),
+              ItemOpcao(
+                icone: Icons.upload_file_rounded,
+                nome: context.t('Importar planilha', 'Import spreadsheet'),
+                detalhe: context.t(
+                  'Excel, CSV ou extrato do banco.',
+                  'Excel, CSV or bank statement.',
+                ),
+                aoTocar: () => _abrir(context, const TelaImportar()),
               ),
               ItemOpcao(
                 icone: Icons.swap_horiz_rounded,

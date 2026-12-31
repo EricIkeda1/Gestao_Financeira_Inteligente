@@ -1,16 +1,78 @@
 package br.com.ericikeda.gestao_financeira_inteligente
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-/** Entrega ao instalador do Android o APK baixado por `lib/dados/atualizacao.dart`. */
+/**
+ * Dois serviços para o Dart: instalar a atualização baixada
+ * (`lib/dados/atualizacao.dart`) e entregar a planilha que outro app
+ * compartilhou (`lib/importacao/arquivo.dart`).
+ */
 class MainActivity : FlutterActivity() {
+    /** Pedido de outro app que ainda não foi entregue. */
+    private var compartilhado: Intent? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Reaberto pela lista de apps recentes, o pedido antigo vem de novo.
+        val repetido = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !repetido) guardar(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        guardar(intent)
+    }
+
+    private fun guardar(intent: Intent) {
+        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW) {
+            compartilhado = intent
+        }
+    }
+
+    /** Lê fora da tela principal: o arquivo pode estar na nuvem. */
+    private fun entregar(resposta: MethodChannel.Result) {
+        val pedido = compartilhado ?: return resposta.success(null)
+        compartilhado = null
+        Thread {
+            val arquivo = try {
+                ler(pedido)
+            } catch (erro: Exception) {
+                null
+            }
+            runOnUiThread { resposta.success(arquivo) }
+        }.start()
+    }
+
+    private fun ler(pedido: Intent): Map<String, Any>? {
+        @Suppress("DEPRECATION")
+        val endereco: Uri? =
+            if (pedido.action == Intent.ACTION_VIEW) pedido.data
+            else pedido.getParcelableExtra(Intent.EXTRA_STREAM)
+        if (endereco == null) {
+            val texto = pedido.getStringExtra(Intent.EXTRA_TEXT) ?: return null
+            return mapOf("nome" to "Texto compartilhado", "bytes" to texto.toByteArray())
+        }
+        val nome = contentResolver
+            .query(endereco, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        val bytes = contentResolver.openInputStream(endereco)?.use { it.readBytes() } ?: return null
+        return mapOf("nome" to (nome ?: "Planilha"), "bytes" to bytes)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/arquivo")
+            .setMethodCallHandler { chamada, resposta ->
+                if (chamada.method == "pegar") entregar(resposta) else resposta.notImplemented()
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/atualizacao")
             .setMethodCallHandler { chamada, resposta ->
                 try {

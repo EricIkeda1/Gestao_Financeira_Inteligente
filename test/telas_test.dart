@@ -1,9 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/dados/pro.dart';
 import 'package:gestao_financeira_inteligente/telas/formulario.dart';
+import 'package:gestao_financeira_inteligente/importacao/arquivo.dart';
+import 'package:gestao_financeira_inteligente/telas/importar.dart';
 import 'package:gestao_financeira_inteligente/telas/inicio.dart';
 import 'package:gestao_financeira_inteligente/telas/movimentos.dart';
 import 'package:material_ui/material_ui.dart';
@@ -459,6 +464,44 @@ void main() {
     await tester.tap(find.text('Atualização do app'));
     await tester.pumpAndSettle();
     expect(find.text('Seu app está atualizado'), findsOneWidget);
+  });
+
+  testWidgets('importa uma planilha, evita repetidos e desfaz', (tester) async {
+    final repo = await abrirApp(tester);
+    final antes = repo.itens.length;
+    final arquivo = ArquivoRecebido(
+      'gastos.csv',
+      utf8.encode(
+        'Data;Descrição;Valor;Categoria\n'
+        '15/11/2025;Compras do mês;-640,00;Mercado\n'
+        '16/11/2025;Feira;-55,00;Mercado\n'
+        '17/11/2025;Pix recebido;80,00;\n',
+      ),
+    );
+    final navegador = tester.state<NavigatorState>(find.byType(Navigator).first);
+    unawaited(
+      navegador.push(
+        MaterialPageRoute<void>(builder: (_) => TelaImportar(escolher: () async => arquivo)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Escolher arquivo'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 lançamentos na planilha'), findsOneWidget);
+    expect(find.textContaining('1 já estão na carteira'), findsOneWidget);
+    await tester.tap(find.text('Importar 2 lançamentos'));
+    await tester.pumpAndSettle();
+    expect(repo.itens, hasLength(antes + 2));
+    expect(find.text('gastos.csv'), findsOneWidget);
+
+    await tester.ensureVisible(find.byTooltip('Desfazer gastos.csv'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Desfazer gastos.csv'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Desfazer'));
+    await tester.pumpAndSettle();
+    expect(repo.itens, hasLength(antes));
+    expect(find.text('gastos.csv'), findsNothing);
   });
 
   testWidgets('Minhas carteiras: limite do Gratuito e convite só de leitura', (tester) async {

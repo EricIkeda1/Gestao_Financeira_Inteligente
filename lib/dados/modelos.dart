@@ -175,3 +175,54 @@ class FiltroMovimentos {
   final String? categoriaId;
   final DateTime? mes;
 }
+
+/// Um lançamento pronto para ser importado. A categoria vai pelo nome: o banco
+/// usa a que já existe ou cria.
+class ItemImportado {
+  const ItemImportado({
+    required this.tipo,
+    required this.centavos,
+    required this.descricao,
+    required this.quando,
+    this.categoria,
+    this.icone,
+  });
+
+  final Tipo tipo;
+  final int centavos;
+  final String descricao;
+  final DateTime quando;
+  final String? categoria;
+  final String? icone;
+
+  Map<String, Object?> paraJson() => {
+    'tipo': tipo.name,
+    'valor': decimalDe(centavos),
+    'descricao': descricao,
+    'data_hora': dataHoraIso(quando),
+    'categoria': categoria,
+    'icone': icone,
+  };
+}
+
+/// Uma planilha importada, no histórico.
+class Importacao {
+  const Importacao({
+    required this.id,
+    required this.arquivo,
+    required this.quantidade,
+    required this.quando,
+  });
+
+  factory Importacao.deJson(Map<String, dynamic> j) => Importacao(
+    id: j['id'] as String,
+    arquivo: j['arquivo'] as String,
+    quantidade: j['quantidade'] as int,
+    quando: DateTime.parse(j['criada_em'] as String).toLocal(),
+  );
+
+  final String id;
+  final String arquivo;
+  final int quantidade;
+  final DateTime quando;
+}

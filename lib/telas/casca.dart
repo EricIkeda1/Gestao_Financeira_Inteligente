@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../dados/modelos.dart';
 import '../dados/repositorio.dart';
 import '../escopo.dart';
+import '../importacao/arquivo.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
 import '../widgets/transicoes.dart';
+import 'conferir_planilha.dart';
 import 'formulario.dart';
 import 'inicio.dart';
 import 'movimentos.dart';
@@ -50,6 +52,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _repositorio = repositorio;
     // Se falhar, a própria tela Início mostra o erro.
     repositorio.preparar().then((_) => _comemorarPlano(), onError: (_) {});
+    _verCompartilhado();
     _procurarAtualizacao();
   }
 
@@ -58,6 +61,16 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _repositorio?.removeListener(_comemorarPlano);
     super.dispose();
+  }
+
+  /// Abre a planilha que outro app mandou pelo "Compartilhar".
+  Future<void> _verCompartilhado() async {
+    final arquivo = await pegarCompartilhado();
+    if (arquivo == null || !mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => TelaConferirPlanilha(arquivo: arquivo)),
+    );
   }
 
   /// A novidade aparece no sino. Sem internet, tenta de novo na próxima vez.
@@ -73,6 +86,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     // No navegador, trocar de guia só avisa "hidden", sem chegar a "paused".
     if (estado == AppLifecycleState.hidden) _saiuEm ??= DateTime.now();
     if (estado != AppLifecycleState.resumed) return;
+    _verCompartilhado();
     final saiu = _saiuEm;
     _saiuEm = null;
     if (saiu == null || DateTime.now().difference(saiu).inSeconds < 5) return;

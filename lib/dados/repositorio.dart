@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -26,6 +27,14 @@ abstract class Repositorio extends ChangeNotifier {
   Future<List<Movimento>> movimentos(FiltroMovimentos filtro, {int limite = 50, int pular = 0});
   Future<void> salvarMovimento(Movimento m);
   Future<void> excluirMovimento(String id);
+
+  /// Posições dos itens que já estão na carteira.
+  Future<Set<int>> repetidos(List<ItemImportado> itens);
+  Future<void> importar(String arquivo, List<ItemImportado> itens);
+  Future<List<Importacao>> importacoes();
+
+  /// Apaga a importação e tudo o que veio nela.
+  Future<void> desfazerImportacao(String id);
 
   Future<List<Categoria>> carregarCategorias();
   Future<void> salvarCategoria({
@@ -370,6 +379,58 @@ class RepositorioNeon extends Repositorio {
   @override
   Future<void> excluirMovimento(String id) => _excluir('/movimentos', id);
 
+  /// O máximo que o banco aceita por vez.
+  static const _itensPorVez = 5000;
+
+  @override
+  Future<Set<int>> repetidos(List<ItemImportado> itens) async {
+    await _pronto();
+    final achados = <int>{};
+    for (var i = 0; i < itens.length; i += _itensPorVez) {
+      final resposta = await _chamar('POST', '/rpc/conferir_importacao', corpo: {
+        'p_carteira': _carteiraId,
+        'p_itens': [for (final item in itens.skip(i).take(_itensPorVez)) item.paraJson()],
+      });
+      achados.addAll([for (final n in jsonDecode(resposta.body) as List) i + (n as int)]);
+    }
+    return achados;
+  }
+
+  @override
+  Future<void> importar(String arquivo, List<ItemImportado> itens) async {
+    await _pronto();
+    final carteira = _carteiraId;
+    try {
+      for (var i = 0; i < itens.length; i += _itensPorVez) {
+        final parte = i ~/ _itensPorVez + 1;
+        await _chamar('POST', '/rpc/importar_movimentos', corpo: {
+          'p_id': novoUuid(),
+          'p_carteira': carteira,
+          'p_arquivo': itens.length > _itensPorVez ? '$arquivo ($parte)' : arquivo,
+          'p_itens': [for (final item in itens.skip(i).take(_itensPorVez)) item.paraJson()],
+        });
+      }
+    } finally {
+      await _lerCategorias();
+      notifyListeners();
+    }
+  }
+
+  @override
+  Future<List<Importacao>> importacoes() async {
+    await _pronto();
+    final linhas = await _lista('/importacoes', {
+      'select': 'id,arquivo,quantidade,criada_em',
+      'carteira_id': _filtroDaCarteira,
+      'order': 'criada_em.desc',
+      'limit': '100',
+    });
+    return [for (final l in linhas) Importacao.deJson(l)];
+  }
+
+  @override
+  Future<void> desfazerImportacao(String id) => _excluir('/importacoes', id);
+
   @override
   Future<void> salvarCategoria({
     String? id,
@@ -543,6 +604,18 @@ class RepositorioNeon extends Repositorio {
     };
     return ErroApp(falha, '${r.statusCode} $codigo $mensagem');
   }
+}
+
+/// Identificador aleatório (UUID v4).
+@visibleForTesting
+String novoUuid([math.Random? sorteio]) {
+  final r = sorteio ?? math.Random.secure();
+  final b = [for (var i = 0; i < 16; i++) r.nextInt(256)];
+  b[6] = b[6] & 0x0F | 0x40;
+  b[8] = b[8] & 0x3F | 0x80;
+  final h = [for (final n in b) n.toRadixString(16).padLeft(2, '0')].join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
+      '${h.substring(16, 20)}-${h.substring(20)}';
 }
 
 /// Monta os filtros da Data API para a lista de movimentos.
