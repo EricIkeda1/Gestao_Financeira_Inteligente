@@ -1,3 +1,4 @@
+import 'dados/atualizacao.dart';
 import 'dados/modelos.dart';
 
 enum Aviso { gastosAltos, gastosAcimaDasReceitas, semLancamentos }
@@ -19,3 +20,15 @@ List<Aviso> calcularAvisos({
       (ultimoLancamento == null || agora.difference(ultimoLancamento).inDays >= 3))
     Aviso.semLancamentos,
 ];
+
+/// Pede ao Android para avisar quando sair uma versão nova do app.
+Future<void> avisarVersaoNova(Atualizacao atualizacao, {required bool ingles}) =>
+    atualizacao.avisarPeloAndroid(
+      titulo: ingles ? 'New app version:' : 'Nova versão do app:',
+      texto: ingles ? 'Tap to download and install.' : 'Toque para baixar e instalar.',
+      nomeDoCanal: ingles ? 'App updates' : 'Atualizações do app',
+      desligar: ingles ? 'Turn off alerts' : 'Desativar avisos',
+      desligado: ingles
+          ? 'Alerts are off. Turn them on in More > Notifications.'
+          : 'Avisos desativados. Para ligar: Mais > Notificações.',
+    );

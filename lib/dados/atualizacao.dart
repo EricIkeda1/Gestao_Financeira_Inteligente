@@ -100,6 +100,8 @@ class Atualizacao extends ChangeNotifier {
     required String titulo,
     required String texto,
     required String nomeDoCanal,
+    required String desligar,
+    required String desligado,
   }) async {
     if (!suportada || deTeste) return;
     try {
@@ -108,12 +110,27 @@ class Atualizacao extends ChangeNotifier {
         'titulo': titulo,
         'texto': texto,
         'canal': nomeDoCanal,
+        'desligar': desligar,
+        'desligado': desligado,
       });
     } catch (erro) {
       // Sem a notificação, o sino continua avisando.
       debugPrint('Aviso de versão não agendado: $erro');
     }
   }
+
+  /// Falso também quando o Android bloqueou as notificações do app.
+  Future<bool> avisosLigados() async {
+    try {
+      return await canal.invokeMethod<bool>('avisosLigados') ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Depois de ligar, falta chamar [avisarPeloAndroid].
+  Future<void> ligarAvisos({required bool ligados}) =>
+      canal.invokeMethod<void>('ligarAvisos', ligados);
 
   /// A pessoa abriu o app tocando na notificação? Só responde sim uma vez.
   Future<bool> pedidaPelaNotificacao() async {

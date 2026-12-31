@@ -6,6 +6,7 @@ import 'package:gestao_financeira_inteligente/dados/atualizacao.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'apoio.dart';
 
@@ -68,6 +69,8 @@ void main() {
       titulo: 'Nova versão do app:',
       texto: 'Toque',
       nomeDoCanal: 'Atualizações',
+      desligar: 'Desativar',
+      desligado: 'Desativados',
     );
     final a = atualizacaoDeTeste();
     await avisar(a);
@@ -98,5 +101,41 @@ void main() {
     await a.verificar();
     expect(pedidos, 1, reason: 'não repete logo em seguida');
     expect(a.temNova, isFalse);
+  });
+
+  testWidgets('dá para desativar o aviso do Android em Notificações', (tester) async {
+    var ligado = true;
+    final agendados = <Object?>[];
+    mensageiro.setMockMethodCallHandler(Atualizacao.canal, (chamada) async {
+      switch (chamada.method) {
+        case 'avisosLigados':
+          return ligado;
+        case 'ligarAvisos':
+          ligado = chamada.arguments as bool;
+        case 'agendar':
+          agendados.add(chamada.arguments);
+      }
+      return null;
+    });
+    await abrirApp(tester, atualizacao: atualizacaoDeTeste(instalada: 20));
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Notificações'), 200);
+    await tester.ensureVisible(find.text('Notificações'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Notificações'));
+    await tester.pumpAndSettle();
+
+    final botao = find.widgetWithText(SwitchListTile, 'Atualizações do app');
+    bool marcado() => tester.widget<SwitchListTile>(botao).value;
+    expect(marcado(), isTrue);
+    agendados.clear();
+    await tester.tap(botao);
+    await tester.pumpAndSettle();
+    expect((ligado, marcado(), agendados.length), (false, false, 0));
+    await tester.tap(botao);
+    await tester.pumpAndSettle();
+    expect((ligado, marcado(), agendados.length), (true, true, 1));
+    expect((agendados.single! as Map)['desligar'], 'Desativar avisos');
   });
 }

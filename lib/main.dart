@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'avisos.dart';
 import 'dados/atualizacao.dart';
 import 'dados/repositorio.dart';
 import 'dados/sessao.dart';
@@ -57,11 +58,7 @@ class _AppFinanceiroState extends State<AppFinanceiro> {
     super.initState();
     widget.sessao.addListener(_aoMudarSessao);
     final ingles = widget.preferencias.idioma == Idioma.ingles;
-    _atualizacao.avisarPeloAndroid(
-      titulo: ingles ? 'New app version:' : 'Nova versão do app:',
-      texto: ingles ? 'Tap to download and install.' : 'Toque para baixar e instalar.',
-      nomeDoCanal: ingles ? 'App updates' : 'Atualizações do app',
-    );
+    avisarVersaoNova(_atualizacao, ingles: ingles);
   }
 
   @override

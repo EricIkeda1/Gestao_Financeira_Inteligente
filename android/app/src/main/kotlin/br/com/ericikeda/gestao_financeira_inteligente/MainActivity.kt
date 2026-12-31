@@ -7,6 +7,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -98,7 +100,17 @@ class MainActivity : FlutterActivity() {
                         }
                         "agendar" -> {
                             AvisoDeVersao.agendar(this, chamada.arguments<Map<String, String>>()!!)
-                            pedirPermissao()
+                            if (AvisoDeVersao.ligado(this)) pedirPermissao()
+                            resposta.success(null)
+                        }
+                        "avisosLigados" -> resposta.success(
+                            AvisoDeVersao.ligado(this) &&
+                                NotificationManagerCompat.from(this).areNotificationsEnabled()
+                        )
+                        "ligarAvisos" -> {
+                            val ligado = chamada.arguments as Boolean
+                            AvisoDeVersao.ligar(this, ligado)
+                            if (ligado) liberarNotificacoes()
                             resposta.success(null)
                         }
                         "pedida" -> {
@@ -132,6 +144,15 @@ class MainActivity : FlutterActivity() {
         }
         guardado.edit().putBoolean("permissao_pedida", true).apply()
         requestPermissions(arrayOf(permissao), 1)
+    }
+
+    /** Bloqueadas no Android, só a pessoa pode liberar: abre a tela certa. */
+    private fun liberarNotificacoes() {
+        if (NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+        startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        )
     }
 
     private fun instalar(apk: File) {

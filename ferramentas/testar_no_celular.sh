@@ -21,6 +21,24 @@ aberto() {
   echo "ok: $1"
 }
 
+# Toca no botão com este texto, sem diferenciar maiúsculas.
+tocar() {
+  local lugar
+  for _ in $(seq 15); do
+    adb shell uiautomator dump /sdcard/tela.xml > /dev/null 2>&1 || true
+    lugar=$(adb shell cat /sdcard/tela.xml | tr '>' '\n' | grep -i "text=\"$1\"" | grep 'enabled="true"' \
+      | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | head -1)
+    if [ -n "$lugar" ]; then
+      # shellcheck disable=SC2086
+      set -- $lugar
+      adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+      return
+    fi
+    sleep 2
+  done
+  adb shell cat /sdcard/tela.xml | head -c 3000
+  falhar "o botão $1 não apareceu"
+}
 adb install -r "$apk"
 adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS
 adb logcat -c
@@ -41,6 +59,18 @@ for _ in $(seq 20); do
 done
 [ -n "${avisou:-}" ] || falhar "a notificação não apareceu"
 
+# O botão da notificação tira ela da tela e cancela as próximas conferências.
+adb shell cmd statusbar expand-notifications
+sleep 3
+tocar "desativar avisos"
+sleep 3
+adb shell cmd statusbar collapse
+if adb shell dumpsys notification --noredact | grep "Nova versão do app:" | grep -q "android.title="; then
+  falhar "a notificação continuou na tela"
+fi
+if adb shell cmd jobscheduler run -f "$app" 1; then falhar "a conferência continuou agendada"; fi
+echo "ok: o botão desativou os avisos"
+
 adb shell am start -W -a gestao.ABRIR_ATUALIZACAO -n "$app/.MainActivity"
 sleep 8
 aberto "abriu pela notificação"
@@ -53,23 +83,6 @@ esperar_aviso() {
   done
   falhar "exportar não chegou em: $1"
 }
-tocar_em_salvar() {
-  local lugar
-  for _ in $(seq 15); do
-    adb shell uiautomator dump /sdcard/tela.xml > /dev/null 2>&1 || true
-    lugar=$(adb shell cat /sdcard/tela.xml | tr '>' '\n' | grep -i 'text="save"' | grep 'enabled="true"' \
-      | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | head -1)
-    if [ -n "$lugar" ]; then
-      # shellcheck disable=SC2086
-      set -- $lugar
-      adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
-      return
-    fi
-    sleep 2
-  done
-  adb shell cat /sdcard/tela.xml | head -c 3000
-  falhar "o botão de salvar não apareceu"
-}
 na_frente() { adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity" || true; }
 
 adb install -r "$exportador"
@@ -79,7 +92,7 @@ esperar_aviso destinos
 pasta=$(mktemp -d)
 for formato in excel sqlite; do
   esperar_aviso "salvando $formato"
-  tocar_em_salvar
+  tocar save
   esperar_aviso "salvo $formato true"
 done
 adb pull "/sdcard/Download/Gestao Financeira - Teste - 2026-01-31.xlsx" "$pasta/a.xlsx"

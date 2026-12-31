@@ -53,7 +53,8 @@ seu computador.
 
 A cada envio para a `main`, o GitHub confere o código, gera o APK e publica a versão em
 [Releases](https://github.com/EricIkeda1/Gestao_Financeira_Inteligente/releases). O app avisa no sino
-e por notificação do Android (que confere a cada hora, mesmo com o app fechado), e instala por **Mais > Atualização do app**. Só funciona no Android.
+e por notificação do Android (que confere a cada hora, mesmo com o app fechado, e pode ser desativada
+nela mesma ou em **Mais > Notificações**), e instala por **Mais > Atualização do app**. Só funciona no Android.
 
 O Android só aceita atualizações com a mesma assinatura, então é preciso criar uma chave, uma vez só:
 

@@ -6,11 +6,13 @@ import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.PersistableBundle
 import android.util.Log
+import android.widget.Toast
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -44,6 +46,7 @@ class AvisoDeVersao : JobService() {
     override fun onStopJob(parametros: JobParameters): Boolean = false
 
     private fun conferir(textos: PersistableBundle) {
+        if (!ligado(this)) return
         val versao = baixar(textos.getString(ENDERECO) ?: return)
         val numero = versao.getInt("numero")
         val instalada =
@@ -80,6 +83,8 @@ class AvisoDeVersao : JobService() {
         val abrir = Intent(this, MainActivity::class.java)
             .setAction(ABRIR)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val desligar = Intent(this, DesligarAviso::class.java)
+            .putExtra(DESLIGADO, textos.getString(DESLIGADO))
         avisos.notify(
             NOTIFICACAO,
             NotificationCompat.Builder(this, CANAL)
@@ -88,6 +93,16 @@ class AvisoDeVersao : JobService() {
                 .setContentTitle("${textos.getString(TITULO)} $nome")
                 .setContentText(textos.getString(TEXTO))
                 .setAutoCancel(true)
+                .addAction(
+                    0,
+                    textos.getString(DESLIGAR),
+                    PendingIntent.getBroadcast(
+                        this,
+                        0,
+                        desligar,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                )
                 .setContentIntent(
                     PendingIntent.getActivity(
                         this,
@@ -117,8 +132,25 @@ class AvisoDeVersao : JobService() {
         private const val TEXTO = "texto"
         private const val NOME_DO_CANAL = "canal"
 
+        /** O botão da notificação e a mensagem de quando ele é tocado. */
+        private const val DESLIGAR = "desligar"
+        const val DESLIGADO = "desligado"
+
+        fun ligado(contexto: Context) =
+            !contexto.getSharedPreferences(GUARDADO, MODE_PRIVATE).getBoolean(DESLIGADO, false)
+
+        /** Ao ligar de novo, quem agenda é o app, que tem os textos. */
+        fun ligar(contexto: Context, ligado: Boolean) {
+            contexto.getSharedPreferences(GUARDADO, MODE_PRIVATE)
+                .edit().putBoolean(DESLIGADO, !ligado).apply()
+            if (ligado) return
+            contexto.getSystemService(JobScheduler::class.java).cancel(TAREFA)
+            limpar(contexto)
+        }
+
         /** Os textos vêm do Dart, no idioma escolhido no app. */
         fun agendar(contexto: Context, textos: Map<String, String>) {
+            if (!ligado(contexto)) return
             val agenda = contexto.getSystemService(JobScheduler::class.java)
             // Reagendar a cada abertura adiaria a próxima conferência.
             val atual = agenda.getPendingJob(TAREFA)
@@ -139,5 +171,14 @@ class AvisoDeVersao : JobService() {
         fun limpar(contexto: Context) {
             NotificationManagerCompat.from(contexto).cancel(NOTIFICACAO)
         }
+    }
+}
+
+/** Botão "Desativar avisos" da notificação. Volta em Mais > Notificações. */
+class DesligarAviso : BroadcastReceiver() {
+    override fun onReceive(contexto: Context, pedido: Intent) {
+        AvisoDeVersao.ligar(contexto, false)
+        val texto = pedido.getStringExtra(AvisoDeVersao.DESLIGADO) ?: return
+        Toast.makeText(contexto, texto, Toast.LENGTH_LONG).show()
     }
 }

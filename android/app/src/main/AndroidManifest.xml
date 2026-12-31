@@ -65,6 +65,9 @@
             android:name=".AvisoDeVersao"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name=".DesligarAviso"
+            android:exported="false" />
         <provider
             android:name=".ArquivoDaAtualizacao"
             android:authorities="${applicationId}.atualizacao"
