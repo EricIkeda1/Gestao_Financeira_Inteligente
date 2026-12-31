@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
@@ -363,9 +364,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.papelDoConvite, Papel.admin);
     expect(find.text('ABCD-1234-EF56'), findsOneWidget);
+    String? copiado;
+    final mensageiro = tester.binding.defaultBinaryMessenger;
+    mensageiro.setMockMethodCallHandler(SystemChannels.platform, (chamada) async {
+      if (chamada.method == 'Clipboard.setData') {
+        copiado = (chamada.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(() => mensageiro.setMockMethodCallHandler(SystemChannels.platform, null));
     await tester.tap(find.text('Copiar convite'));
     await tester.pumpAndSettle();
     expect(find.text('Copiado!'), findsOneWidget);
+    expect(copiado, contains('ABCD-1234-EF56'));
     await tester.tap(find.text('Concluir'));
     await tester.pumpAndSettle();
 
