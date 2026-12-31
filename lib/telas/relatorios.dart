@@ -4,6 +4,7 @@ import '../dados/modelos.dart';
 import '../escopo.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../widgets/filtros.dart';
 import '../widgets/graficos.dart';
 import '../widgets/icone_categoria.dart';
 
@@ -37,7 +38,7 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(margem, 4, margem, 24),
         children: [
-          Capsulas<_Visao>(
+          AbasDeTexto<_Visao>(
             opcoes: {
               _Visao.geral: context.t('Geral', 'Overview'),
               _Visao.categorias: context.t('Categorias', 'Categories'),
@@ -47,22 +48,13 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
             aoEscolher: (v) => setState(() => _visao = v),
           ),
           const SizedBox(height: 14),
-          Capsulas<bool>(
-            opcoes: {
-              false: context.t('Mensal', 'Monthly'),
-              true: context.t('Anual', 'Yearly'),
+          SeletorDePeriodo(
+            periodo: (mes: widget.mes, anual: _anual),
+            aoMudar: (p) {
+              setState(() => _anual = p.anual);
+              widget.aoMudarMes(p.mes);
             },
-            escolhida: _anual,
-            aoEscolher: (v) => setState(() => _anual = v),
           ),
-          const SizedBox(height: 14),
-          if (_anual)
-            _SeletorDeAno(
-              ano: widget.mes.year,
-              aoMudar: (ano) => widget.aoMudarMes(DateTime(ano, widget.mes.month)),
-            )
-          else
-            SeletorDeMes(mes: widget.mes, aoMudar: widget.aoMudarMes, setas: false),
           const SizedBox(height: 18),
           switch (_visao) {
             // Dois anos, para comparar o escolhido com o anterior.
@@ -195,7 +187,7 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
   Widget _categorias(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Capsulas<Tipo>(
+      Segmentado<Tipo>(
         opcoes: {
           Tipo.despesa: context.t('Despesas', 'Expenses'),
           Tipo.receita: context.t('Receitas', 'Income'),
@@ -300,46 +292,6 @@ class _TelaRelatoriosState extends State<TelaRelatorios> {
           ),
           const Divider(),
         ],
-      ],
-    );
-  }
-}
-
-/// "‹ 2025 ›"
-class _SeletorDeAno extends StatelessWidget {
-  const _SeletorDeAno({required this.ano, required this.aoMudar});
-  final int ano;
-  final ValueChanged<int> aoMudar;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.cores;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        IconButton(
-          icon: const Icon(Icons.chevron_left_rounded, size: 30),
-          tooltip: context.t('Ano anterior', 'Previous year'),
-          onPressed: ano > 2000 ? () => aoMudar(ano - 1) : null,
-        ),
-        Container(
-          width: 150,
-          constraints: const BoxConstraints(minHeight: 46),
-          alignment: Alignment.center,
-          decoration: ShapeDecoration(
-            color: c.barra,
-            shape: StadiumBorder(side: BorderSide(color: c.linha)),
-          ),
-          child: Text(
-            '$ano',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.chevron_right_rounded, size: 30),
-          tooltip: context.t('Próximo ano', 'Next year'),
-          onPressed: ano < 2099 ? () => aoMudar(ano + 1) : null,
-        ),
       ],
     );
   }

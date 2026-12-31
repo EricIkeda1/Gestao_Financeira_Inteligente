@@ -229,63 +229,93 @@ class Capsulas<T> extends StatelessWidget {
 
 /// "‹ Novembro 2025 ›"; tocar no nome abre a grade de meses.
 class SeletorDeMes extends StatelessWidget {
-  const SeletorDeMes({super.key, required this.mes, required this.aoMudar, this.setas = true});
+  const SeletorDeMes({super.key, required this.mes, required this.aoMudar});
 
   final DateTime mes;
   final ValueChanged<DateTime> aoMudar;
-  final bool setas;
+
+  @override
+  Widget build(BuildContext context) => SeletorComSetas(
+    texto: context.formatos.mesAno(mes),
+    dicaVoltar: context.t('Mês anterior', 'Previous month'),
+    dicaAvancar: context.t('Próximo mês', 'Next month'),
+    aoVoltar: () => aoMudar(somarMeses(mes, -1)),
+    aoAvancar: () => aoMudar(somarMeses(mes, 1)),
+    aoTocar: () async {
+      final escolhido = await escolherMes(context, mes);
+      if (escolhido != null) aoMudar(escolhido);
+    },
+  );
+}
+
+/// Cápsula com calendário e uma seta de cada lado.
+class SeletorComSetas extends StatelessWidget {
+  const SeletorComSetas({
+    super.key,
+    required this.texto,
+    required this.dicaVoltar,
+    required this.dicaAvancar,
+    required this.aoVoltar,
+    required this.aoAvancar,
+    required this.aoTocar,
+  });
+
+  final String texto;
+  final String dicaVoltar;
+  final String dicaAvancar;
+  final VoidCallback aoVoltar;
+  final VoidCallback aoAvancar;
+  final VoidCallback aoTocar;
 
   @override
   Widget build(BuildContext context) {
     final c = context.cores;
-    final capsula = Material(
-      color: c.barra,
-      shape: StadiumBorder(side: BorderSide(color: c.linha)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () async {
-          final escolhido = await escolherMes(context, mes);
-          if (escolhido != null) aoMudar(escolhido);
-        },
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 46),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.calendar_today_outlined, size: 18),
-                const SizedBox(width: 10),
-                Text(
-                  context.formatos.mesAno(mes),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(width: 6),
-                const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    if (!setas) return Center(child: SizedBox(width: 250, child: capsula));
     return Row(
       children: [
         IconButton(
           icon: const Icon(Icons.chevron_left_rounded, size: 30),
-          tooltip: context.t('Mês anterior', 'Previous month'),
-          onPressed: () => aoMudar(somarMeses(mes, -1)),
+          tooltip: dicaVoltar,
+          onPressed: aoVoltar,
         ),
         Expanded(
           child: Center(
-            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240), child: capsula),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240),
+              child: Material(
+                color: c.barra,
+                shape: StadiumBorder(side: BorderSide(color: c.linha)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: aoTocar,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.calendar_today_outlined, size: 18),
+                          const SizedBox(width: 10),
+                          Text(
+                            texto,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
         IconButton(
           icon: const Icon(Icons.chevron_right_rounded, size: 30),
-          tooltip: context.t('Próximo mês', 'Next month'),
-          onPressed: () => aoMudar(somarMeses(mes, 1)),
+          tooltip: dicaAvancar,
+          onPressed: aoAvancar,
         ),
       ],
     );
@@ -297,73 +327,127 @@ Future<DateTime?> escolherMes(BuildContext context, DateTime atual) =>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => _GradeDeMeses(atual: atual),
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: GradeDeMeses(atual: atual, aoEscolher: (mes) => Navigator.pop(context, mes)),
+        ),
+      ),
     );
 
-class _GradeDeMeses extends StatefulWidget {
-  const _GradeDeMeses({required this.atual});
+/// Os 12 meses de um ano, com setas para trocar de ano.
+class GradeDeMeses extends StatefulWidget {
+  const GradeDeMeses({
+    super.key,
+    required this.atual,
+    required this.aoEscolher,
+    this.marcar = true,
+  });
+
   final DateTime atual;
+  final ValueChanged<DateTime> aoEscolher;
+
+  /// Destaca o mês de [atual].
+  final bool marcar;
 
   @override
-  State<_GradeDeMeses> createState() => _GradeDeMesesState();
+  State<GradeDeMeses> createState() => _GradeDeMesesState();
 }
 
-class _GradeDeMesesState extends State<_GradeDeMeses> {
+class _GradeDeMesesState extends State<GradeDeMeses> {
   late int _ano = widget.atual.year;
+
+  @override
+  Widget build(BuildContext context) => GradeComSetas(
+    titulo: '$_ano',
+    dicaVoltar: context.t('Ano anterior', 'Previous year'),
+    dicaAvancar: context.t('Próximo ano', 'Next year'),
+    aoVoltar: _ano > 2000 ? () => setState(() => _ano--) : null,
+    aoAvancar: _ano < 2099 ? () => setState(() => _ano++) : null,
+    itens: [
+      for (var mes = 1; mes <= 12; mes++)
+        ItemDaGrade(
+          texto: context.formatos.mesCurtoMaiusculo(DateTime(_ano, mes)),
+          escolhido: widget.marcar && DateTime(_ano, mes) == inicioDoMes(widget.atual),
+          aoTocar: () => widget.aoEscolher(DateTime(_ano, mes)),
+        ),
+    ],
+  );
+}
+
+/// Título entre setas e os [itens] em três colunas.
+class GradeComSetas extends StatelessWidget {
+  const GradeComSetas({
+    super.key,
+    required this.titulo,
+    required this.dicaVoltar,
+    required this.dicaAvancar,
+    required this.aoVoltar,
+    required this.aoAvancar,
+    required this.itens,
+  });
+
+  final String titulo;
+  final String dicaVoltar;
+  final String dicaAvancar;
+  final VoidCallback? aoVoltar;
+  final VoidCallback? aoAvancar;
+  final List<Widget> itens;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.chevron_left_rounded),
+            tooltip: dicaVoltar,
+            onPressed: aoVoltar,
+          ),
+          Expanded(
+            child: Text(
+              titulo,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.chevron_right_rounded),
+            tooltip: dicaAvancar,
+            onPressed: aoAvancar,
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      for (var i = 0; i < itens.length; i += 3)
+        Row(
+          children: [
+            for (final item in itens.skip(i).take(3))
+              Expanded(
+                child: Padding(padding: const EdgeInsets.all(4), child: item),
+              ),
+          ],
+        ),
+    ],
+  );
+}
+
+class ItemDaGrade extends StatelessWidget {
+  const ItemDaGrade({
+    super.key,
+    required this.texto,
+    required this.escolhido,
+    required this.aoTocar,
+  });
+
+  final String texto;
+  final bool escolhido;
+  final VoidCallback aoTocar;
 
   @override
   Widget build(BuildContext context) {
     final c = context.cores;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left_rounded),
-                  tooltip: context.t('Ano anterior', 'Previous year'),
-                  onPressed: _ano > 2000 ? () => setState(() => _ano--) : null,
-                ),
-                SizedBox(
-                  width: 80,
-                  child: Text(
-                    '$_ano',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right_rounded),
-                  tooltip: context.t('Próximo ano', 'Next year'),
-                  onPressed: _ano < 2099 ? () => setState(() => _ano++) : null,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            for (var linha = 0; linha < 4; linha++)
-              Row(
-                children: [
-                  for (var mes = linha * 3 + 1; mes <= linha * 3 + 3; mes++)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: _botaoDoMes(context, c, DateTime(_ano, mes)),
-                      ),
-                    ),
-                ],
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _botaoDoMes(BuildContext context, Cores c, DateTime mes) {
-    final escolhido = mes == inicioDoMes(widget.atual);
     return TextButton(
       style: TextButton.styleFrom(
         minimumSize: const Size.fromHeight(48),
@@ -371,8 +455,8 @@ class _GradeDeMesesState extends State<_GradeDeMeses> {
         foregroundColor: escolhido ? c.sobreDestaque : c.texto,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      onPressed: () => Navigator.pop(context, mes),
-      child: Text(context.formatos.mesCurtoMaiusculo(mes)),
+      onPressed: aoTocar,
+      child: Text(texto),
     );
   }
 }

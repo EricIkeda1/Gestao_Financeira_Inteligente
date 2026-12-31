@@ -161,8 +161,13 @@ void main() {
     await abrirApp(tester);
     await tester.tap(find.text('Relatórios').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Anual'));
+    await tester.tap(find.text('Novembro 2025'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Por ano'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2025'));
+    await tester.pumpAndSettle();
+    expect(find.text('Por ano'), findsNothing);
     expect(find.text('2025'), findsOneWidget);
     // Receitas e despesas de julho a novembro.
     expect(find.text(rs('26.495,00')), findsWidgets);
@@ -184,9 +189,16 @@ void main() {
     await tester.tap(find.byTooltip('Ano anterior'));
     await tester.pumpAndSettle();
     expect(find.text('2020'), findsWidgets);
-    await tester.tap(find.text('Mensal'));
+    await tester.tap(find.text('2024').first);
     await tester.pumpAndSettle();
-    expect(find.text('Novembro 2024'), findsWidgets);
+    await tester.tap(find.text('Por mês'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Março 2024'), findsWidgets);
+    await tester.tap(find.byTooltip('Mês anterior'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fevereiro 2024'), findsWidgets);
   });
 
   testWidgets('Opções: idioma, moeda e sair', (tester) async {
@@ -681,8 +693,8 @@ void main() {
       await tester.tap(find.text(aba).last);
       await tester.pumpAndSettle();
     }
-    for (final periodo in ['Anual', 'Mensal']) {
-      await tester.tap(find.text(periodo));
+    for (final toque in ['Novembro 2025', 'Por ano', '2025']) {
+      await tester.tap(find.text(toque));
       await tester.pumpAndSettle();
     }
     await tester.tap(find.text('Categorias'));
