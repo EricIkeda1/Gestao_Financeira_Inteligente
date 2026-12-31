@@ -426,6 +426,41 @@ void main() {
     expect(find.text('PRO Família (ativo)\nVale até 23/Dez/2025'), findsOneWidget);
   });
 
+  testWidgets('versão nova aparece no sino, nas opções e na tela de atualização', (tester) async {
+    await abrirApp(tester, atualizacao: atualizacaoDeTeste());
+    await tester.tap(find.byTooltip('Avisos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nova versão do app: 1.0.20'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nova versão disponível'), findsOneWidget);
+    expect(find.text('Nova tela Início'), findsOneWidget);
+    expect(find.text('Atualizar agora'), findsOneWidget);
+    await tester.voltar();
+
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Nova versão disponível'), 200);
+    expect(find.text('Toque para atualizar para a 1.0.20.'), findsOneWidget);
+  });
+
+  testWidgets('sem versão nova, o sino não avisa', (tester) async {
+    await abrirApp(tester, atualizacao: atualizacaoDeTeste(instalada: 20));
+    await tester.tap(find.byTooltip('Avisos'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nova versão'), findsNothing);
+    await tester.tapAt(const Offset(200, 40));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Atualização do app'), 200);
+    await tester.ensureVisible(find.text('Atualização do app'));
+    await tester.pumpAndSettle();
+    expect(find.text('Versão 1.0.20'), findsOneWidget);
+    await tester.tap(find.text('Atualização do app'));
+    await tester.pumpAndSettle();
+    expect(find.text('Seu app está atualizado'), findsOneWidget);
+  });
+
   testWidgets('Minhas carteiras: limite do Gratuito e convite só de leitura', (tester) async {
     final repo = await abrirApp(tester);
     await tester.tap(find.text('Mais'));

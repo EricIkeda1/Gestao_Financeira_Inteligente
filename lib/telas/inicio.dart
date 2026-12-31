@@ -10,6 +10,7 @@ import '../tema.dart';
 import '../widgets/comuns.dart';
 import '../widgets/linha_do_saldo.dart';
 import '../widgets/linha_movimento.dart';
+import 'atualizacao.dart';
 import 'minhas_carteiras.dart';
 
 typedef _Dados = ({
@@ -115,16 +116,22 @@ class TelaInicio extends StatelessWidget {
                 style: const TextStyle(fontSize: 16, height: 1.25),
               ),
             ),
-            IconButton(
-              tooltip: context.t('Avisos', 'Alerts'),
-              icon: Badge(
-                isLabelVisible: avisos.isNotEmpty,
-                backgroundColor: c.rosa,
-                textColor: Cores.sobreVivo,
-                label: Text('${avisos.length}'),
-                child: const Icon(Icons.notifications_none_rounded, size: 30),
-              ),
-              onPressed: () => _mostrarAvisos(context, avisos),
+            ListenableBuilder(
+              listenable: context.atualizacao,
+              builder: (context, _) {
+                final quantos = avisos.length + (context.atualizacao.temNova ? 1 : 0);
+                return IconButton(
+                  tooltip: context.t('Avisos', 'Alerts'),
+                  icon: Badge(
+                    isLabelVisible: quantos > 0,
+                    backgroundColor: c.rosa,
+                    textColor: Cores.sobreVivo,
+                    label: Text('$quantos'),
+                    child: const Icon(Icons.notifications_none_rounded, size: 30),
+                  ),
+                  onPressed: () => _mostrarAvisos(context, avisos),
+                );
+              },
             ),
           ],
         ),
@@ -204,6 +211,7 @@ class TelaInicio extends StatelessWidget {
 
   void _mostrarAvisos(BuildContext context, List<Aviso> avisos) {
     final c = context.cores;
+    final atualizacao = context.atualizacao;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -216,7 +224,23 @@ class TelaInicio extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TituloDaFolha(context.t('Avisos', 'Alerts')),
-              if (avisos.isEmpty)
+              if (atualizacao.temNova)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                  leading: Icon(Icons.system_update_rounded, color: c.textoDestaque),
+                  title: Text(
+                    context.t(
+                      'Nova versão do app: ${atualizacao.publicada!.nome}',
+                      'New app version: ${atualizacao.publicada!.nome}',
+                    ),
+                  ),
+                  subtitle: Text(context.t('Toque para atualizar.', 'Tap to update.')),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context)
+                    ..pop()
+                    ..push(MaterialPageRoute<void>(builder: (_) => const TelaAtualizacao())),
+                )
+              else if (avisos.isEmpty)
                 Recado(
                   icone: Icons.check_circle_outline_rounded,
                   texto: context.t('Tudo certo por aqui.', 'All good here.'),

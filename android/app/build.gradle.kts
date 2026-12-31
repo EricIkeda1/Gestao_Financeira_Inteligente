@@ -4,6 +4,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Definidos pelo GitHub Actions. Sem eles, vale a chave de testes deste computador.
+val arquivoDaChave: String? = System.getenv("CHAVE_ARQUIVO")
+
 android {
     namespace = "br.com.ericikeda.gestao_financeira_inteligente"
     compileSdk = flutter.compileSdkVersion
@@ -28,10 +31,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (arquivoDaChave != null) {
+            create("propria") {
+                storeFile = file(arquivoDaChave)
+                storePassword = System.getenv("CHAVE_SENHA")
+                keyAlias = "gestao"
+                keyPassword = System.getenv("CHAVE_SENHA")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Chave de testes. Para a Play Store, configure uma chave própria.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (arquivoDaChave != null) "propria" else "debug")
         }
     }
 }
@@ -40,6 +53,11 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // FileProvider, usado para abrir a atualização baixada.
+    implementation("androidx.core:core:1.13.1")
 }
 
 flutter {

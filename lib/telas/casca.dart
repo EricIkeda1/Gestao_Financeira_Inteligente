@@ -50,6 +50,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _repositorio = repositorio;
     // Se falhar, a própria tela Início mostra o erro.
     repositorio.preparar().then((_) => _comemorarPlano(), onError: (_) {});
+    _procurarAtualizacao();
   }
 
   @override
@@ -58,6 +59,9 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _repositorio?.removeListener(_comemorarPlano);
     super.dispose();
   }
+
+  /// A novidade aparece no sino. Sem internet, tenta de novo na próxima vez.
+  void _procurarAtualizacao() => context.atualizacao.verificar().catchError((_) {});
 
   /// Busca de novo a carteira e o plano. Sem internet, fica o que já estava.
   void _sincronizar() => _repositorio?.recarregar().catchError((_) {});
@@ -73,6 +77,7 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     _saiuEm = null;
     if (saiu == null || DateTime.now().difference(saiu).inSeconds < 5) return;
     _sincronizar();
+    _procurarAtualizacao();
   }
 
   /// Mostra a tela de "plano ativado" uma vez para cada assinatura nova.

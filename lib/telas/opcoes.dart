@@ -7,6 +7,7 @@ import '../tema.dart';
 import '../widgets/comuns.dart';
 import '../widgets/coroa.dart';
 import '../widgets/itens_opcoes.dart';
+import 'atualizacao.dart';
 import 'carteira_compartilhada.dart';
 import 'categorias.dart';
 import 'minha_assinatura.dart';
@@ -34,7 +35,7 @@ class TelaOpcoes extends StatelessWidget {
       appBar: Cabecalho(titulo: context.t('Opções', 'Options')),
       body: Coluna(
         child: ListenableBuilder(
-          listenable: context.repositorio,
+          listenable: Listenable.merge([context.repositorio, context.atualizacao]),
           builder: (context, _) => ListView(
             padding: const EdgeInsets.fromLTRB(margem, 4, margem, 24),
             children: [
@@ -134,6 +135,8 @@ class TelaOpcoes extends StatelessWidget {
                 ultimo: true,
               ),
               ..._assinatura(context),
+              SecaoOpcoes(context.t('Atualização', 'Update')),
+              _linhaDaAtualizacao(context),
               SecaoOpcoes(context.t('Conta', 'Account')),
               ItemOpcao(
                 icone: Icons.person_outline_rounded,
@@ -156,6 +159,23 @@ class TelaOpcoes extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _linhaDaAtualizacao(BuildContext context) {
+    final a = context.atualizacao;
+    return ItemOpcao(
+      estilo: a.temNova ? EstiloItem.cartao : EstiloItem.normal,
+      icone: Icons.system_update_rounded,
+      nome: a.temNova
+          ? context.t('Nova versão disponível', 'New version available')
+          : context.t('Atualização do app', 'App update'),
+      detalhe: a.temNova
+          ? context.t('Toque para atualizar para a ${a.publicada!.nome}.', 'Tap to update to ${a.publicada!.nome}.')
+          : nomeDaVersao(context, a.instalada),
+      selo: a.temNova ? Selo(context.t('NOVA', 'NEW')) : null,
+      aoTocar: () => _abrir(context, const TelaAtualizacao()),
+      ultimo: true,
     );
   }
 

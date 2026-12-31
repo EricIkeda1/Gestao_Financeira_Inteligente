@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'dados/atualizacao.dart';
 import 'dados/repositorio.dart';
 import 'dados/sessao.dart';
 import 'escopo.dart';
@@ -31,12 +32,16 @@ class AppFinanceiro extends StatefulWidget {
     required this.preferencias,
     required this.sessao,
     required this.repositorio,
+    this.atualizacao,
     this.agora = DateTime.now,
   });
 
   final Preferencias preferencias;
   final Sessao sessao;
   final Repositorio repositorio;
+
+  /// Os testes passam a própria, para não usar a internet.
+  final Atualizacao? atualizacao;
   final DateTime Function() agora;
 
   @override
@@ -45,6 +50,7 @@ class AppFinanceiro extends StatefulWidget {
 
 class _AppFinanceiroState extends State<AppFinanceiro> {
   final _navegador = GlobalKey<NavigatorState>();
+  late final _atualizacao = widget.atualizacao ?? Atualizacao();
 
   @override
   void initState() {
@@ -72,6 +78,7 @@ class _AppFinanceiroState extends State<AppFinanceiro> {
       preferencias: p,
       sessao: widget.sessao,
       repositorio: widget.repositorio,
+      atualizacao: _atualizacao,
       agora: widget.agora,
       child: ListenableBuilder(
         listenable: p,

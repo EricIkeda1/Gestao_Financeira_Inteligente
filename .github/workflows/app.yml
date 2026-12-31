@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Um envio novo cancela a verificação do anterior.
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   conferir:
     runs-on: ubuntu-latest
@@ -31,12 +36,21 @@ jobs:
           name: telas
           path: docs/telas
 
+  # Gera o APK. Com a chave nos secrets do repositório, também publica a versão,
+  # que o app encontra em Opções > Atualização. Veja o README.
   apk:
     needs: conferir
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: write
+    env:
+      NUMERO: ${{ github.run_number }}
+      PUBLICAR: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.ANDROID_CHAVE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -45,8 +59,50 @@ jobs:
         with:
           flutter-version: 3.50.4
           cache: true
-      - run: flutter build apk --release
+      - name: Preparar a chave
+        env:
+          CHAVE_BASE64: ${{ secrets.ANDROID_CHAVE_BASE64 }}
+          SENHA: ${{ secrets.ANDROID_CHAVE_SENHA }}
+        run: |
+          chave="$RUNNER_TEMP/chave.jks"
+          if [ "$PUBLICAR" = true ]; then
+            printf '%s' "$CHAVE_BASE64" | tr -d '[:space:]' | base64 -d > "$chave"
+            if ! CHAVE_SENHA="$SENHA" keytool -list -keystore "$chave" -storepass:env CHAVE_SENHA -alias gestao > /dev/null; then
+              echo "::error::Confira os secrets ANDROID_CHAVE_BASE64 e ANDROID_CHAVE_SENHA."
+              exit 1
+            fi
+          else
+            # Sem a chave própria, usa uma descartável: o APK instala, mas não se atualiza.
+            keytool -genkeypair -storetype PKCS12 -keystore "$chave" -storepass descartavel \
+              -alias gestao -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Teste'
+          fi
+          echo "CHAVE_ARQUIVO=$chave" >> "$GITHUB_ENV"
+      - name: Gerar o APK
+        env:
+          CHAVE_SENHA: ${{ env.PUBLICAR == 'true' && secrets.ANDROID_CHAVE_SENHA || 'descartavel' }}
+        run: |
+          versao=0
+          if [ "$PUBLICAR" = true ]; then versao=$NUMERO; fi
+          flutter build apk --release --target-platform android-arm,android-arm64 \
+            --build-name="1.0.$NUMERO" --build-number="$NUMERO" --dart-define="VERSAO=$versao"
+          cp build/app/outputs/flutter-apk/app-release.apk gestao-financeira.apk
       - uses: actions/upload-artifact@v7
         with:
           name: gestao-financeira-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: gestao-financeira.apk
+      - name: Publicar a versão
+        if: env.PUBLICAR == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          anterior=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -n "$anterior" ]; then
+            notas=$(git log --format=%s "$anterior..HEAD")
+          else
+            notas="Atualização pelo próprio app"
+          fi
+          jq -n --argjson numero "$NUMERO" --arg nome "1.0.$NUMERO" --arg notas "$notas" \
+            --argjson bytes "$(stat -c %s gestao-financeira.apk)" \
+            '{numero: $numero, nome: $nome, bytes: $bytes, novidades: ($notas | split("\n"))}' > versao.json
+          gh release create "v$NUMERO" gestao-financeira.apk versao.json --target "$GITHUB_SHA" \
+            --title "Versão 1.0.$NUMERO" --notes "$notas" --latest

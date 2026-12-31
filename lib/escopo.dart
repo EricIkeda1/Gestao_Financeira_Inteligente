@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'dados/atualizacao.dart';
 import 'dados/erros.dart';
 import 'dados/repositorio.dart';
 import 'dados/sessao.dart';
@@ -14,12 +15,14 @@ class Escopo extends InheritedNotifier<Preferencias> {
     required Preferencias preferencias,
     required this.sessao,
     required this.repositorio,
+    required this.atualizacao,
     this.agora = DateTime.now,
     required super.child,
   }) : super(notifier: preferencias);
 
   final Sessao sessao;
   final Repositorio repositorio;
+  final Atualizacao atualizacao;
   final DateTime Function() agora;
 }
 
@@ -31,6 +34,7 @@ extension EscopoDoContexto on BuildContext {
   Escopo get _escopo => getInheritedWidgetOfExactType<Escopo>()!;
   Repositorio get repositorio => _escopo.repositorio;
   Sessao get sessao => _escopo.sessao;
+  Atualizacao get atualizacao => _escopo.atualizacao;
   DateTime get agora => _escopo.agora();
 
   /// Texto no idioma escolhido.

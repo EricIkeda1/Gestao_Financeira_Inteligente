@@ -13,7 +13,7 @@ App em Flutter para controlar receitas e despesas, com banco de dados Neon (Post
 - **Movimentos**: agrupados por dia, com busca e filtros por tipo, mês e categoria.
 - **Relatórios**: visão geral, gastos por categoria e evolução mensal.
 - **Opções**: categorias, moeda, data e hora, transferências entre contas, tema, cor, idioma, avisos,
-  planos e minha conta (nome, senha e exclusão).
+  planos, atualização e minha conta (nome, senha e exclusão).
 - **Carteiras**: separe os gastos e convide pessoas por código, como administrador, editor ou
   leitura. O banco confere os limites do plano e as permissões.
 - **PRO**: telas de planos, pagamento e assinatura. A cobrança pelo Google Play ainda não foi ligada.
@@ -42,9 +42,25 @@ Para gerar o instalador do Android:
 flutter build apk --release
 ```
 
-O arquivo sai em `build/app/outputs/flutter-apk/app-release.apk`. Ele é assinado com a chave de
-testes; para publicar na Play Store, configure uma
-[chave própria](https://docs.flutter.dev/deployment/android#sign-the-app).
+O arquivo sai em `build/app/outputs/flutter-apk/app-release.apk`, assinado com a chave de testes do
+seu computador.
+
+### Atualização pelo próprio app
+
+A cada envio para a `main`, o GitHub confere o código, gera o APK e publica a versão em
+[Releases](https://github.com/EricIkeda1/Gestao_Financeira_Inteligente/releases). O app avisa no sino
+e instala por **Mais > Atualização do app**. Só funciona no Android.
+
+O Android só aceita atualizações com a mesma assinatura, então é preciso criar uma chave, uma vez só:
+
+1. No PowerShell, na pasta do projeto, rode
+   `powershell -ExecutionPolicy Bypass -File ferramentas\criar_chave.ps1`.
+2. Em **Settings > Secrets and variables > Actions**, crie `ANDROID_CHAVE_BASE64` (a chave, que já
+   está copiada) e `ANDROID_CHAVE_SENHA` (a senha que você criou).
+3. Guarde uma cópia da chave. Sem ela, quem já tem o app precisa desinstalar para atualizar.
+
+Ao publicar na Play Store, remova a permissão `REQUEST_INSTALL_PACKAGES` do `AndroidManifest.xml`: lá,
+quem atualiza o app é a própria loja.
 
 No navegador, o login funciona em `localhost`. Para publicar o app em um site, adicione o endereço
 dele aos domínios confiáveis do Neon Auth.

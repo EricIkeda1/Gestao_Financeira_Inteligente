@@ -22,5 +22,12 @@ const origemConfiavel = String.fromEnvironment(
 /// Para onde vai o "Fale com o suporte". Vazio enquanto não houver um canal.
 const emailSuporte = String.fromEnvironment('EMAIL_SUPORTE');
 
+/// Número da versão, definido pelo GitHub ao publicar. Zero em versões de teste.
+const versaoInstalada = int.fromEnvironment('VERSAO');
+
+/// De onde o app baixa as próprias atualizações.
+const paginaDeVersoes =
+    'https://github.com/EricIkeda1/Gestao_Financeira_Inteligente/releases';
+
 /// Página do Google Play onde a pessoa troca o cartão ou cancela.
 const assinaturasGooglePlay = 'https://play.google.com/store/account/subscriptions';

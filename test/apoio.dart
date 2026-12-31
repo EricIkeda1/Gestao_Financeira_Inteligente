@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gestao_financeira_inteligente/dados/atualizacao.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/dados/pro.dart';
@@ -33,6 +34,29 @@ String jwtFalso(DateTime expira) {
       base64Url.encode(utf8.encode(jsonEncode(dados))).replaceAll('=', '');
   return '${parte({'alg': 'none'})}.${parte({'sub': 'u1', 'exp': expira.millisecondsSinceEpoch ~/ 1000})}.x';
 }
+
+/// Atualização que encontra a versão 1.0.20 publicada.
+Atualizacao atualizacaoDeTeste({int instalada = 17, List<int> apk = const [1, 2, 3, 4]}) =>
+    Atualizacao(
+      instalada: instalada,
+      suportada: true,
+      cliente: MockClient(
+        (r) async => switch (r.url.pathSegments.last) {
+          'versao.json' => http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'numero': 20,
+                'nome': '1.0.20',
+                'bytes': 4,
+                'novidades': ['Nova tela Início', ''],
+              }),
+            ),
+            200,
+          ),
+          _ => http.Response.bytes(apk, 200),
+        },
+      ),
+    );
 
 /// Dados em memória, com o mesmo comportamento que as telas esperam do Neon.
 class RepositorioFalso extends Repositorio {
@@ -435,6 +459,7 @@ Future<RepositorioFalso> abrirApp(
   bool logado = true,
   Map<String, Object> preferencias = const {'tema': 'light'},
   Size tela = const Size(390, 844),
+  Atualizacao? atualizacao,
 }) async {
   await initializeDateFormatting();
   tester.view
@@ -457,6 +482,7 @@ Future<RepositorioFalso> abrirApp(
       preferencias: await preferenciasDeTeste(preferencias),
       sessao: sessao,
       repositorio: repo,
+      atualizacao: atualizacao,
       agora: () => agoraFixo,
     ),
   );
