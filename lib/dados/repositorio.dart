@@ -36,7 +36,9 @@ abstract class Repositorio extends ChangeNotifier {
 
   /// Posições dos itens que já estão na carteira.
   Future<Set<int>> repetidos(List<ItemImportado> itens);
-  Future<void> importar(String arquivo, List<ItemImportado> itens);
+
+  /// Grava só os [marcados] que ainda não estão na carteira e diz quantos foram.
+  Future<int> importar(String arquivo, List<ItemImportado> itens, Set<int> marcados);
   Future<List<Importacao>> importacoes();
 
   /// Apaga a importação e tudo o que veio nela.
@@ -406,34 +408,63 @@ class RepositorioNeon extends Repositorio {
   /// O máximo que o banco aceita por vez.
   static const _itensPorVez = 5000;
 
+  /// Começo e fim de cada envio. Corta na virada de um dia, porque os repetidos
+  /// são contados por dia.
+  static Iterable<(int, int)> _partes(List<ItemImportado> itens) sync* {
+    var inicio = 0;
+    while (inicio < itens.length) {
+      var fim = math.min(inicio + _itensPorVez, itens.length);
+      if (fim < itens.length) {
+        var corte = fim;
+        while (corte > inicio &&
+            dataIso(itens[corte - 1].quando) == dataIso(itens[corte].quando)) {
+          corte--;
+        }
+        if (corte > inicio) fim = corte;
+      }
+      yield (inicio, fim);
+      inicio = fim;
+    }
+  }
+
   @override
   Future<Set<int>> repetidos(List<ItemImportado> itens) async {
     await _pronto();
     final achados = <int>{};
-    for (var i = 0; i < itens.length; i += _itensPorVez) {
+    for (final (inicio, fim) in _partes(itens)) {
       final resposta = await _chamar('POST', '/rpc/conferir_importacao', corpo: {
         'p_carteira': _carteiraId,
-        'p_itens': [for (final item in itens.skip(i).take(_itensPorVez)) item.paraJson()],
+        'p_itens': [for (final item in itens.getRange(inicio, fim)) item.paraJson()],
       });
-      achados.addAll([for (final n in jsonDecode(resposta.body) as List) i + (n as int)]);
+      achados.addAll([for (final n in jsonDecode(resposta.body) as List) inicio + (n as int)]);
     }
     return achados;
   }
 
   @override
-  Future<void> importar(String arquivo, List<ItemImportado> itens) async {
+  Future<int> importar(String arquivo, List<ItemImportado> itens, Set<int> marcados) async {
     await _pronto();
     final carteira = _carteiraId;
+    // Vai o arquivo inteiro, para o banco conferir os repetidos mais uma vez.
+    final partes = [
+      for (final (inicio, fim) in _partes(itens))
+        if ([for (var i = inicio; i < fim; i++) i].any(marcados.contains)) (inicio, fim),
+    ];
+    var gravados = 0;
     try {
-      for (var i = 0; i < itens.length; i += _itensPorVez) {
-        final parte = i ~/ _itensPorVez + 1;
-        await _chamar('POST', '/rpc/importar_movimentos', corpo: {
+      for (final (n, (inicio, fim)) in partes.indexed) {
+        final resposta = await _chamar('POST', '/rpc/importar_movimentos', corpo: {
           'p_id': novoUuid(),
           'p_carteira': carteira,
-          'p_arquivo': itens.length > _itensPorVez ? '$arquivo ($parte)' : arquivo,
-          'p_itens': [for (final item in itens.skip(i).take(_itensPorVez)) item.paraJson()],
+          'p_arquivo': partes.length > 1 ? '$arquivo (${n + 1})' : arquivo,
+          'p_itens': [
+            for (var i = inicio; i < fim; i++)
+              {...itens[i].paraJson(), 'importar': marcados.contains(i)},
+          ],
         });
+        gravados += jsonDecode(resposta.body) as int;
       }
+      return gravados;
     } finally {
       await _lerCategorias();
       notifyListeners();

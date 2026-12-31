@@ -235,8 +235,9 @@ class RepositorioFalso extends Repositorio {
   };
 
   @override
-  Future<void> importar(String arquivo, List<ItemImportado> novos) async {
+  Future<int> importar(String arquivo, List<ItemImportado> todos, Set<int> marcados) async {
     _verificar();
+    final novos = [for (final i in marcados) todos[i]];
     final id = 'imp${historico.length}';
     _importados[id] = [
       for (final (i, n) in novos.indexed)
@@ -258,6 +259,7 @@ class RepositorioFalso extends Repositorio {
       ...historico,
     ];
     notifyListeners();
+    return novos.length;
   }
 
   @override

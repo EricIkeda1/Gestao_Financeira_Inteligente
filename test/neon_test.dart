@@ -360,7 +360,7 @@ void main() {
           ),
       ];
       expect(await repo.repetidos(itens), {0, 2, 5000, 5002});
-      await repo.importar('a.xlsx', itens);
+      expect(await repo.importar('a.xlsx', itens, {0, 5000}), 2);
       final envios = [
         for (final p in pedidos)
           if (p.url.path.endsWith('importar_movimentos')) jsonDecode(p.body) as Map,
@@ -376,7 +376,27 @@ void main() {
         'data_hora': '2025-11-23T00:00:00',
         'categoria': 'Mercado',
         'icone': null,
+        'importar': true,
       });
+      expect((envios.first['p_itens'] as List)[1]['importar'], isFalse);
+
+      // Uma parte sem nada marcado nem é enviada; e o corte é na virada do dia.
+      pedidos.clear();
+      final emDoisDias = [
+        for (final (i, item) in itens.indexed)
+          ItemImportado(
+            tipo: item.tipo,
+            centavos: item.centavos,
+            descricao: item.descricao,
+            quando: DateTime(2025, 11, i < 4000 ? 23 : 22),
+          ),
+      ];
+      expect(await repo.importar('b.xlsx', emDoisDias, {4000}), 1);
+      final unico = jsonDecode(
+        pedidos.singleWhere((p) => p.url.path.endsWith('importar_movimentos')).body,
+      ) as Map;
+      expect(unico['p_arquivo'], 'b.xlsx');
+      expect(unico['p_itens'], hasLength(1001));
       expect((await repo.importacoes()).single.quantidade, 2);
     });
 

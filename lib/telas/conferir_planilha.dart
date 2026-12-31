@@ -82,12 +82,15 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
       _leitura = leitura;
       _itens = itens;
       _repetidos = repetidos;
-      _marcados = {
-        for (var i = 0; i < itens.length; i++)
-          if (!repetidos.contains(i)) i,
-      };
+      _marcados = _novos;
     });
   }
+
+  /// O que já está na carteira não pode ser marcado.
+  Set<int> get _novos => {
+    for (var i = 0; i < _itens.length; i++)
+      if (!_repetidos.contains(i)) i,
+  };
 
   Future<void> _refazer(VoidCallback mudar) async {
     setState(mudar);
@@ -141,16 +144,20 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
   Future<void> _importar() async {
     if (!podeEditar(context)) return;
     setState(() => _salvando = true);
-    final itens = [for (final (i, item) in _itens.indexed) if (_marcados.contains(i)) item];
     try {
-      await context.repositorio.importar(widget.arquivo.nome, itens);
+      final gravados = await context.repositorio.importar(widget.arquivo.nome, _itens, _marcados);
       if (!mounted) return;
       avisar(
         context,
-        context.t(
-          'Pronto: ${quantosLancamentos(context, itens.length)}. Dá para desfazer em Importar dados.',
-          'Done: ${quantosLancamentos(context, itens.length)}. You can undo it in Import data.',
-        ),
+        gravados == 0
+            ? context.t(
+                'Nada foi importado: tudo já estava na carteira.',
+                'Nothing was imported: it was all in the wallet already.',
+              )
+            : context.t(
+                'Pronto: ${quantosLancamentos(context, gravados)}. Dá para desfazer em Importar dados.',
+                'Done: ${quantosLancamentos(context, gravados)}. You can undo it in Import data.',
+              ),
       );
       Navigator.pop(context);
     } catch (erro) {
@@ -273,11 +280,17 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
             nome,
     };
     final principal = leitura.principal;
+    final novos = _novos;
     final notas = [
-      if (_repetidos.isNotEmpty)
+      if (_repetidos.length == _itens.length)
         context.t(
-          '${_repetidos.length} já estão na carteira e ficaram desmarcados.',
-          '${_repetidos.length} are already in the wallet and were left unchecked.',
+          'Tudo isto já está na carteira. Não há nada para importar.',
+          'All of this is already in the wallet. There is nothing to import.',
+        )
+      else if (_repetidos.isNotEmpty)
+        context.t(
+          '${_repetidos.length} já estão na carteira e não serão importados de novo.',
+          '${_repetidos.length} are already in the wallet and will not be imported again.',
         ),
       if (leitura.ignoradas > 0)
         context.t(
@@ -380,22 +393,21 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
             ),
           ),
         const Divider(),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text(context.t('Marcar todos', 'Select all')),
-          tristate: true,
-          value: _marcados.length == _itens.length
-              ? true
-              : _marcados.isEmpty
-              ? false
-              : null,
-          onChanged: (_) => setState(() {
-            _marcados = _marcados.length == _itens.length
-                ? {}
-                : {for (var i = 0; i < _itens.length; i++) i};
-          }),
-        ),
+        if (novos.isNotEmpty)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(context.t('Marcar todos', 'Select all')),
+            tristate: true,
+            value: _marcados.length == novos.length
+                ? true
+                : _marcados.isEmpty
+                ? false
+                : null,
+            onChanged: (_) => setState(
+              () => _marcados = _marcados.length == novos.length ? {} : novos,
+            ),
+          ),
       ],
     );
   }
@@ -406,7 +418,9 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
     final item = _itens[i];
     final receita = item.tipo == Tipo.receita;
     final marcado = _marcados.contains(i);
-    void trocar() => setState(() => marcado ? _marcados.remove(i) : _marcados.add(i));
+    final trocar = _repetidos.contains(i)
+        ? null
+        : () => setState(() => marcado ? _marcados.remove(i) : _marcados.add(i));
     return MergeSemantics(
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -415,7 +429,7 @@ class _TelaConferirPlanilhaState extends State<TelaConferirPlanilha> {
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             children: [
-              Checkbox(value: marcado, onChanged: (_) => trocar()),
+              Checkbox(value: marcado, onChanged: trocar == null ? null : (_) => trocar()),
               IconeCategoria(icone: item.icone ?? 'etiqueta', tamanho: 38),
               const SizedBox(width: 12),
               Expanded(

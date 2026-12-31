@@ -647,10 +647,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('3 lançamentos na planilha'), findsOneWidget);
     expect(find.textContaining('1 já estão na carteira'), findsOneWidget);
+    // Nem tocando nele, nem em "Marcar todos", o repetido entra.
+    await tester.ensureVisible(find.text('Compras do mês').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compras do mês').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Importar 2 lançamentos'), findsOneWidget);
+    Future<void> marcarTodos() async {
+      await tester.ensureVisible(find.text('Marcar todos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcar todos'));
+      await tester.pumpAndSettle();
+    }
+
+    await marcarTodos();
+    expect(find.text('Importar 2 lançamentos'), findsNothing);
+    await marcarTodos();
     await tester.tap(find.text('Importar 2 lançamentos'));
     await tester.pumpAndSettle();
     expect(repo.itens, hasLength(antes + 2));
     expect(find.text('gastos.csv'), findsOneWidget);
+
+    // O mesmo arquivo de novo: nada a importar.
+    await tester.tap(find.text('Escolher arquivo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tudo isto já está na carteira'), findsOneWidget);
+    expect(find.text('Marcar todos'), findsNothing);
+    expect(find.textContaining('Importar 3'), findsNothing);
+    await tester.voltar();
 
     await tester.ensureVisible(find.byTooltip('Desfazer gastos.csv'));
     await tester.pumpAndSettle();
