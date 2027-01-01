@@ -65,6 +65,33 @@ void main() {
       expect(pedidos.last.headers['Cookie'], _cookie);
     });
 
+    test('sem "manter conectado", nada fica salvo no aparelho', () async {
+      final cofre = CofreFalso();
+      final pedidos = <http.Request>[];
+      final sessao = Sessao(
+        cofre: cofre,
+        cliente: MockClient((r) async {
+          pedidos.add(r);
+          return _json(
+            {
+              'user': {'name': 'Eric', 'email': 'e@e.co'},
+            },
+            200,
+            {'set-cookie': '$_cookie; Path=/'},
+          );
+        }),
+      );
+      await sessao.entrar('e@e.co', 'segredo123', manter: false);
+      expect(sessao.estado, EstadoSessao.dentro);
+      expect(cofre.valor, isNull);
+      expect(jsonDecode(pedidos.single.body), containsPair('rememberMe', false));
+      await sessao.mudarNome('Yuji');
+      expect(cofre.valor, isNull);
+
+      await sessao.entrar('e@e.co', 'segredo123');
+      expect(cofre.valor, contains('session_token'));
+    });
+
     test('sessão vencida no servidor leva ao login', () async {
       final cofre = CofreFalso(jsonEncode({'cookie': _cookie, 'nome': 'E', 'email': 'e@e.co'}));
       final sessao = Sessao(cofre: cofre, cliente: MockClient((_) async => _json(null)));

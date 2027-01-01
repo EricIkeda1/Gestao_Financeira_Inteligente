@@ -6,6 +6,7 @@ import '../widgets/campo_formulario.dart';
 import '../widgets/comuns.dart';
 import '../widgets/coroa.dart';
 import '../widgets/itens_opcoes.dart';
+import '../widgets/regras_da_senha.dart';
 import 'minha_assinatura.dart';
 import 'planos.dart';
 
@@ -208,9 +209,7 @@ class _FolhaSenhaState extends State<_FolhaSenha> {
       _erroAtual = _atual.text.isEmpty
           ? context.t('Digite a senha atual.', 'Enter your current password.')
           : null;
-      _erroNova = _nova.text.length < 8
-          ? context.t('Use pelo menos 8 caracteres.', 'Use at least 8 characters.')
-          : null;
+      _erroNova = erroDaSenhaNova(context, _nova.text);
     });
     if (_erroAtual != null || _erroNova != null) return;
 
@@ -254,11 +253,12 @@ class _FolhaSenhaState extends State<_FolhaSenha> {
         onSubmitted: (_) => _salvar(),
         decoration: InputDecoration(
           labelText: context.t('Nova senha', 'New password'),
-          helperText: context.t('Pelo menos 8 caracteres', 'At least 8 characters'),
           counterText: '',
           errorText: _erroNova,
         ),
       ),
+      const SizedBox(height: 14),
+      RegrasDaSenha(senha: _nova),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,

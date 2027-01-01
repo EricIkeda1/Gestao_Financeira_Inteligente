@@ -75,6 +75,10 @@ class Sessao extends ChangeNotifier {
   /// Muda a cada entrada ou saída; descarta respostas de uma sessão anterior.
   int _geracao = 0;
 
+  /// Falso quando a pessoa não quis continuar conectada: a sessão fica só na
+  /// memória e some quando o app é fechado.
+  bool _manter = true;
+
   Future<void> iniciar() async {
     try {
       final salvo = await _cofre.ler();
@@ -93,8 +97,11 @@ class Sessao extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> entrar(String email, String senha) =>
-      _autenticar('/sign-in/email', {'email': email.trim(), 'password': senha});
+  Future<void> entrar(String email, String senha, {bool manter = true}) => _autenticar(
+    '/sign-in/email',
+    {'email': email.trim(), 'password': senha, 'rememberMe': manter},
+    manter: manter,
+  );
 
   Future<void> cadastrar(String nome, String email, String senha) => _autenticar('/sign-up/email', {
     'name': nome.trim(),
@@ -224,7 +231,11 @@ class Sessao extends ChangeNotifier {
   Map<String, String> _cabecalhos([String? cookie]) =>
       noNavegador ? const {} : {'Origin': origemConfiavel, 'Cookie': ?cookie};
 
-  Future<void> _autenticar(String caminho, Map<String, String> dados) async {
+  Future<void> _autenticar(
+    String caminho,
+    Map<String, Object> dados, {
+    bool manter = true,
+  }) async {
     final resposta = await _enviar(caminho, dados);
     final cookie = noNavegador
         ? _cookieDoNavegador
@@ -239,6 +250,7 @@ class Sessao extends ChangeNotifier {
     _jwt = null;
     _jwtExpira = null;
     _cookie = cookie;
+    _manter = manter;
     _nome = usuario['name'] as String? ?? '';
     _email = usuario['email'] as String? ?? '';
     await _gravar();
@@ -262,8 +274,9 @@ class Sessao extends ChangeNotifier {
     }
   }
 
-  Future<void> _gravar() =>
-      _cofre.gravar(jsonEncode({'cookie': _cookie, 'nome': _nome, 'email': _email}));
+  Future<void> _gravar() => _cofre.gravar(
+    _manter ? jsonEncode({'cookie': _cookie, 'nome': _nome, 'email': _email}) : null,
+  );
 
   Future<http.Response> _enviar(String caminho, Map<String, Object> dados, {String? cookie}) async {
     final resposta = await _tentar(

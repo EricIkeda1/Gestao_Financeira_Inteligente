@@ -7,11 +7,13 @@ import 'package:gestao_financeira_inteligente/dados/atualizacao.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/dados/pro.dart';
-import 'package:gestao_financeira_inteligente/telas/formulario.dart';
 import 'package:gestao_financeira_inteligente/importacao/arquivo.dart';
+import 'package:gestao_financeira_inteligente/telas/entrar.dart';
+import 'package:gestao_financeira_inteligente/telas/formulario.dart';
 import 'package:gestao_financeira_inteligente/telas/importar.dart';
 import 'package:gestao_financeira_inteligente/telas/inicio.dart';
 import 'package:gestao_financeira_inteligente/telas/movimentos.dart';
+import 'package:gestao_financeira_inteligente/widgets/regras_da_senha.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'apoio.dart';
@@ -447,7 +449,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Trocar senha'));
     await tester.pumpAndSettle();
     expect(find.text('Digite a senha atual.'), findsOneWidget);
-    expect(find.text('Use pelo menos 8 caracteres.'), findsOneWidget);
+    expect(find.text('A senha precisa ter todos os itens da lista.'), findsOneWidget);
   });
 
   testWidgets('PRO Família: comemora uma vez, convida, muda permissão e cancela', (tester) async {
@@ -760,7 +762,7 @@ void main() {
     await tester.tap(deletar);
     await tester.pumpAndSettle();
     expect(repo.usuarioExcluido, isTrue);
-    expect(find.text('Entre na sua conta'), findsOneWidget);
+    expect(find.byType(TelaEntrar), findsOneWidget);
     expect(find.text('Conta deletada.'), findsOneWidget);
   });
 
@@ -823,13 +825,114 @@ void main() {
 
   testWidgets('login valida os campos', (tester) async {
     await abrirApp(tester, logado: false);
-    await tester.tap(find.text('Não tem conta? Criar agora'));
+    final entrar = find.widgetWithText(FilledButton, 'Entrar');
+    await tester.ensureVisible(entrar);
+    await tester.tap(entrar);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Criar conta'));
+    expect(find.text('Digite um e-mail válido.'), findsOneWidget);
+    expect(find.text('Digite sua senha.'), findsOneWidget);
+  });
+
+  testWidgets('criar conta marca as regras da senha e confere a confirmação', (tester) async {
+    await abrirApp(tester, logado: false);
+    await tester.ensureVisible(find.text('Criar agora'));
+    await tester.tap(find.text('Criar agora'));
+    await tester.pumpAndSettle();
+    final criar = find.widgetWithText(FilledButton, 'Criar conta');
+    await tester.ensureVisible(criar);
+    await tester.tap(criar);
     await tester.pumpAndSettle();
     expect(find.text('Diga seu nome.'), findsOneWidget);
     expect(find.text('Digite um e-mail válido.'), findsOneWidget);
-    expect(find.text('A senha tem pelo menos 8 caracteres.'), findsOneWidget);
+    expect(find.text('A senha precisa ter todos os itens da lista.'), findsOneWidget);
+
+    Finder marcadas() => find.descendant(
+      of: find.byType(RegrasDaSenha),
+      matching: find.byIcon(Icons.check_rounded),
+    );
+    expect(marcadas(), findsNothing);
+    await tester.enterText(find.byType(TextFormField).at(2), 'segredo1');
+    await tester.pump();
+    expect(marcadas(), findsNWidgets(2));
+    await tester.enterText(find.byType(TextFormField).at(2), 'Segredo1!');
+    await tester.enterText(find.byType(TextFormField).at(3), 'Segredo1?');
+    await tester.pump();
+    expect(marcadas(), findsNWidgets(4));
+    await tester.ensureVisible(criar);
+    await tester.tap(criar);
+    await tester.pumpAndSettle();
+    expect(find.text('A senha precisa ter todos os itens da lista.'), findsNothing);
+    expect(find.text('As senhas não são iguais.'), findsOneWidget);
+
+    // O voltar do Android vai para o login, em vez de fechar o app.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Esqueceu a senha?'), findsOneWidget);
+  });
+
+  testWidgets('recupera a senha em dois passos', (tester) async {
+    await abrirApp(tester, logado: false);
+    await tester.enterText(find.byType(TextFormField).first, 'eric@exemplo.com');
+    await tester.tap(find.text('Esqueceu a senha?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recuperar sua senha'), findsOneWidget);
+    expect(find.text('Não recebeu o e-mail?'), findsOneWidget);
+    // O e-mail digitado no login já vem preenchido.
+    await tester.tap(find.text('Enviar código'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enviamos um código para eric@exemplo.com.'), findsOneWidget);
+    final trocar = find.widgetWithText(FilledButton, 'Trocar senha');
+    await tester.ensureVisible(trocar);
+    await tester.tap(trocar);
+    await tester.pumpAndSettle();
+    expect(find.text('Digite o código.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Enviar outro código'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar outro código'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Enviamos outro código.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Voltar para o login'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Voltar para o login'));
+    await tester.pumpAndSettle();
+    expect(find.text('Esqueceu a senha?'), findsOneWidget);
+  });
+
+  testWidgets('abre os Termos de Uso e a Política de Privacidade', (tester) async {
+    await abrirApp(tester, logado: false);
+    for (final (link, trecho) in [
+      ('Termos de Uso', 'O que é o app'),
+      ('Política de Privacidade', 'O que guardamos'),
+    ]) {
+      await tester.ensureVisible(find.textContaining('Ao continuar', findRichText: true));
+      await tester.pumpAndSettle();
+      await tester.tapOnText(find.textRange.ofSubstring(link));
+      await tester.pumpAndSettle();
+      expect(find.text(trecho), findsOneWidget);
+      await tester.voltar();
+    }
+  });
+
+  testWidgets('as telas de login cabem em tela pequena com letra grande', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await abrirApp(tester, logado: false, tela: const Size(320, 640));
+    await tester.enterText(find.byType(TextFormField).first, 'eric@exemplo.com');
+    Future<void> tocar(String texto) async {
+      await tester.ensureVisible(find.text(texto));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(texto));
+      await tester.pumpAndSettle();
+    }
+
+    await tocar('Criar agora');
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    await tocar('Esqueceu a senha?');
+    await tocar('Enviar código');
+    await tocar('Voltar para o login');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('tela pequena com letra grande não estoura', (tester) async {

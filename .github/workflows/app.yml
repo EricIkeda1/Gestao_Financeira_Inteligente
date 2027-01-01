@@ -71,6 +71,9 @@ jobs:
               echo "::error::Confira os secrets ANDROID_CHAVE_BASE64 e ANDROID_CHAVE_SENHA."
               exit 1
             fi
+            # A impressão digital é pública (vai em todo APK). O login do Google pede.
+            CHAVE_SENHA="$SENHA" keytool -list -v -keystore "$chave" -storepass:env CHAVE_SENHA \
+              -alias gestao | grep -E 'SHA(1|256):'
           else
             # Sem a chave própria, usa uma descartável: o APK instala, mas não se atualiza.
             keytool -genkeypair -storetype PKCS12 -keystore "$chave" -storepass descartavel \

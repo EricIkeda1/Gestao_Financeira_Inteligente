@@ -163,6 +163,17 @@ void main() {
     testWidgets('captura do login $modo', (tester) async {
       await abrirApp(tester, preferencias: {'tema': modo}, logado: false);
       await foto('0_entrar');
+      await tester.enterText(find.byType(TextFormField).first, 'eric@exemplo.com');
+      await tester.tap(find.text('Criar agora'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).at(2), 'Segredo1');
+      await tester.pumpAndSettle();
+      await foto('0b_criar_conta');
+      await tester.tap(find.byTooltip('Voltar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Esqueceu a senha?'));
+      await tester.pumpAndSettle();
+      await foto('0c_recuperar_senha');
     });
   }
 }
