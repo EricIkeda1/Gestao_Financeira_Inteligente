@@ -12,6 +12,7 @@ import 'package:gestao_financeira_inteligente/dados/repositorio.dart';
 import 'package:gestao_financeira_inteligente/dados/sessao.dart';
 import 'package:gestao_financeira_inteligente/exportacao/dados.dart';
 import 'package:gestao_financeira_inteligente/main.dart';
+import 'package:gestao_financeira_inteligente/notas/nota.dart';
 import 'package:gestao_financeira_inteligente/preferencias.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -550,6 +551,58 @@ class RepositorioFalso extends Repositorio {
     notifyListeners();
   }
 
+  /// Por lançamento.
+  final notasNoBanco = <String, NotaFiscal>{};
+
+  @override
+  Future<void> guardarNota(
+    NotaFiscal nota, {
+    required String descricao,
+    required String categoriaId,
+  }) async {
+    if (notasNoBanco.values.any((n) => n.chave == nota.chave)) throw Falha.notaRepetida;
+    final id = 'nota${notasNoBanco.length}';
+    itens.add(
+      Movimento(
+        id: id,
+        tipo: Tipo.despesa,
+        centavos: nota.centavos,
+        descricao: descricao,
+        quando: nota.quando!,
+        categoriaId: categoriaId,
+      ),
+    );
+    notasNoBanco[id] = nota;
+    notasGuardadas++;
+    notifyListeners();
+  }
+
+  @override
+  Future<List<NotaGuardada>> notas() async => [
+    for (final MapEntry(key: id, value: n) in notasNoBanco.entries)
+      NotaGuardada(
+        movimentoId: id,
+        loja: n.loja,
+        quantos: n.itens.length,
+        centavos: n.centavos,
+        quando: n.quando!,
+      ),
+  ];
+
+  @override
+  Future<DetalheDaNota?> notaDoMovimento(String movimentoId) async {
+    final n = notasNoBanco[movimentoId];
+    return n == null ? null : (loja: n.loja, desconto: n.desconto, itens: n.itens);
+  }
+
+  @override
+  Future<List<ItemEncontrado>> buscarItens(String busca) async => [
+    for (final n in notasNoBanco.values)
+      for (final i in n.itens)
+        if (i.nome.toLowerCase().contains(busca.toLowerCase()))
+          (quando: n.quando!, loja: n.loja, item: i),
+  ];
+
   @override
   Future<List<Conta>> contas() async => List.of(_contas);
 
@@ -850,3 +903,17 @@ Future<void> carregarFontes() async {
   ]);
   await carregar('Noto Color Emoji', ['/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf']);
 }
+
+/// Uma compra inventada.
+final notaDeExemplo = NotaFiscal(
+  chave: '41251111222333000181650010000123451234567891',
+  loja: 'MERCADO DO BAIRRO LTDA',
+  quando: DateTime(2025, 11, 20, 18, 42),
+  centavos: 4710,
+  desconto: 125,
+  itens: const [
+    ItemDaNota(nome: 'CAFÉ 500G', quantidade: 2, unidade: 'UN', unitario: 18.9, centavos: 3780),
+    ItemDaNota(nome: 'CEBOLA KG', quantidade: 0.79, unidade: 'KG', unitario: 2.98, centavos: 235),
+    ItemDaNota(nome: 'LEITE INTEGRAL 1L', quantidade: 4, unidade: 'UN', unitario: 2.05, centavos: 820),
+  ],
+);

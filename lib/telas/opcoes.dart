@@ -19,6 +19,7 @@ import 'metas.dart';
 import 'minha_assinatura.dart';
 import 'minha_conta.dart';
 import 'minhas_carteiras.dart';
+import 'notas.dart';
 import 'planos.dart';
 import 'transferencias.dart';
 
@@ -218,6 +219,12 @@ class TelaOpcoes extends StatelessWidget {
       aoTocar: () => _abrir(context, tela),
     );
     final recursos = [
+      recurso(
+        Icons.qr_code_scanner_rounded,
+        context.t('Ler nota fiscal', 'Scan receipt'),
+        context.t('A câmera guarda o valor e os itens.', 'The camera saves the total and the items.'),
+        const TelaNotas(),
+      ),
       recurso(
         Icons.query_stats_rounded,
         context.t('Relatórios avançados', 'Advanced reports'),

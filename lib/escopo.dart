@@ -98,6 +98,10 @@ String explicarErro(BuildContext context, Object erro) {
       'Isto faz parte dos planos PRO.',
       'This is part of the PRO plans.',
     ),
+    Falha.notaRepetida => context.t(
+      'Esta nota já está guardada nesta carteira.',
+      'This receipt is already saved in this wallet.',
+    ),
     Falha.pixIndisponivel => context.t(
       'O pagamento por Pix ainda não está disponível. Nada foi cobrado.',
       'Paying with Pix is not available yet. Nothing was charged.',

@@ -2,12 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../dados/modelos.dart';
 import '../escopo.dart';
+import '../notas/leitor.dart';
+import '../notas/nota.dart';
 import '../tema.dart';
 import '../widgets/campo_formulario.dart';
 import '../widgets/campo_valor.dart';
 import '../widgets/comuns.dart';
 import '../widgets/icone_categoria.dart';
+import '../widgets/itens_opcoes.dart';
 import 'categorias.dart';
+import 'ler_nota.dart';
+import 'notas.dart';
 
 Future<void> abrirFormulario(BuildContext context, Tipo tipo, {Movimento? movimento}) async {
   if (!podeEditar(context)) return;
@@ -128,6 +133,65 @@ class _TelaFormularioState extends State<TelaFormulario> {
     );
   }
 
+  /// Na despesa nova, o atalho para ler a nota; na que veio de uma, os itens dela.
+  Widget _nota(BuildContext context) {
+    final pro = context.repositorio.temPro;
+    final id = widget.movimento?.id;
+    final estilo = OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50));
+    Widget botao(IconData icone, String texto, VoidCallback aoTocar) => Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: OutlinedButton.icon(
+        style: estilo,
+        onPressed: aoTocar,
+        icon: Icon(icone),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: Text(texto)),
+            if (!pro) ...[const SizedBox(width: 10), const Selo('PRO')],
+          ],
+        ),
+      ),
+    );
+    if (id == null) {
+      if (!const LeitorDeNota().suportado) return const SizedBox.shrink();
+      return botao(
+        Icons.qr_code_scanner_rounded,
+        context.t('Ler nota fiscal', 'Scan receipt'),
+        () async {
+          final navegador = Navigator.of(context);
+          if (!pro) {
+            await navegador.push(MaterialPageRoute<void>(builder: (_) => const TelaNotas()));
+            return;
+          }
+          final antes = context.repositorio.notasGuardadas;
+          await lerNotaFiscal(context);
+          // Guardou pela nota: este formulário vazio não serve mais.
+          if (context.mounted && context.repositorio.notasGuardadas != antes) navegador.pop();
+        },
+      );
+    }
+    if (!pro) return const SizedBox.shrink();
+    return FutureBuilder<DetalheDaNota?>(
+      future: _notaLida ??= context.repositorio.notaDoMovimento(id),
+      builder: (context, dados) => (dados.data?.itens.isEmpty ?? true)
+          ? const SizedBox.shrink()
+          : botao(
+              Icons.receipt_long_outlined,
+              context.t(
+                'Ver itens da nota (${dados.data!.itens.length})',
+                'See receipt items (${dados.data!.itens.length})',
+              ),
+              () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => TelaDaNota(movimentoId: id)),
+              ),
+            ),
+    );
+  }
+
+  Future<DetalheDaNota?>? _notaLida;
+
   @override
   Widget build(BuildContext context) {
     final c = context.cores;
@@ -178,6 +242,7 @@ class _TelaFormularioState extends State<TelaFormulario> {
                         : const Color(0xFFE8557F),
                   ),
                 ),
+                if (!_receita) _nota(context),
                 LinhaCampo(
                   marca: Text(
                     f.moeda.simbolo,

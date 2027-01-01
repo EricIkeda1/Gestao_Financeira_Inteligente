@@ -88,6 +88,24 @@ na_frente() { adb shell dumpsys activity activities | grep -m1 -E "ResumedActivi
 adb install -r "$exportador"
 adb logcat -c
 adb shell am start -W -n "$app/.MainActivity"
+# Nota fiscal: a página abre, os itens são lidos e ela fecha sozinha.
+esperar_nota() {
+  for _ in $(seq 30); do
+    if adb logcat -d -s flutter | grep "$1"; then return; fi
+    sleep 2
+  done
+  adb logcat -d -s flutter | tail -5
+  falhar "a nota não chegou em: $1"
+}
+esperar_nota "NOTA MERCADO DO TESTE LTDA 3900 115 2026-12-30 18:42:00.000 CAFÉ 500G=2UNx18.9=3780;CEBOLA KG=0.79KGx2.98=235"
+echo "ok: os itens da nota foram lidos"
+esperar_nota "CAMERA abrindo"
+sleep 10
+na_frente
+# Sem nada para ler, fecha o leitor (se o Google já o tiver baixado).
+adb logcat -d -s flutter | grep "CAMERA f" || adb shell input keyevent KEYCODE_BACK
+esperar_nota "CAMERA f"
+aberto "o leitor de QR Code não derrubou o app"
 esperar_aviso destinos
 pasta=$(mktemp -d)
 for formato in excel sqlite; do

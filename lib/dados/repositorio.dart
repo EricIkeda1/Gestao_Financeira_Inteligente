@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../config.dart';
 import '../exportacao/dados.dart';
+import '../notas/nota.dart';
 import 'erros.dart';
 import 'modelos.dart';
 import 'pro.dart';
@@ -114,6 +115,25 @@ abstract class Repositorio extends ChangeNotifier {
   /// Um valor negativo retira.
   Future<void> guardarNaMeta(String id, int centavos, DateTime data);
   Future<void> excluirValorDaMeta(String id);
+
+  /// Grava a despesa junto com a loja e os itens.
+  Future<void> guardarNota(
+    NotaFiscal nota, {
+    required String descricao,
+    required String categoriaId,
+  });
+
+  /// Quantas foram guardadas desde que o app abriu.
+  int notasGuardadas = 0;
+
+  /// As mais novas primeiro.
+  Future<List<NotaGuardada>> notas();
+
+  /// Nula se o lançamento não veio de uma nota.
+  Future<DetalheDaNota?> notaDoMovimento(String movimentoId);
+
+  /// Um produto em todas as notas, para comparar preços.
+  Future<List<ItemEncontrado>> buscarItens(String busca);
 
   List<Plano> get planos;
   Plano? plano(String id) {
@@ -754,6 +774,78 @@ class RepositorioNeon extends Repositorio {
   @override
   Future<void> excluirValorDaMeta(String id) => _excluir('/metas_valores', id);
 
+  @override
+  Future<void> guardarNota(
+    NotaFiscal nota, {
+    required String descricao,
+    required String categoriaId,
+  }) async {
+    await _pronto();
+    await _chamar('POST', '/rpc/guardar_nota', corpo: {
+      'p_carteira': _carteiraId,
+      'p_nota': {
+        'chave': nota.chave,
+        'loja': nota.loja,
+        'valor': decimalDe(nota.centavos),
+        'desconto': decimalDe(nota.desconto),
+        'descricao': descricao,
+        'categoria_id': categoriaId,
+        'data_hora': dataHoraIso(nota.quando!),
+        'itens': [for (final i in nota.itens) i.paraLista()],
+      },
+    });
+    notasGuardadas++;
+    notifyListeners();
+  }
+
+  @override
+  Future<List<NotaGuardada>> notas() async {
+    await _pronto();
+    final linhas = await _lista('/notas_com_movimento', {
+      'select': 'movimento_id,loja,quantos,valor,data_hora',
+      'carteira_id': _filtroDaCarteira,
+      'order': 'data_hora.desc,id.desc',
+      'limit': '200',
+    });
+    return [for (final l in linhas) NotaGuardada.deJson(l)];
+  }
+
+  @override
+  Future<DetalheDaNota?> notaDoMovimento(String movimentoId) async {
+    await _pronto();
+    final linhas = await _lista('/notas', {
+      'select': 'loja,desconto,itens',
+      'movimento_id': 'eq.$movimentoId',
+    });
+    if (linhas.isEmpty) return null;
+    final l = linhas.single;
+    return (
+      loja: l['loja'] as String,
+      desconto: centavosDe(l['desconto']),
+      itens: [for (final i in l['itens'] as List) ItemDaNota.daLista(i as List)],
+    );
+  }
+
+  @override
+  Future<List<ItemEncontrado>> buscarItens(String busca) async {
+    await _pronto();
+    final linhas = await _rpc('buscar_itens', {'p_carteira': _carteiraId!, 'p_busca': busca});
+    return [
+      for (final l in linhas)
+        (
+          quando: DateTime.parse(l['data_hora'] as String),
+          loja: l['loja'] as String,
+          item: ItemDaNota.daLista([
+            l['nome'],
+            l['quantidade'],
+            l['unidade'],
+            l['unitario'],
+            l['total'],
+          ]),
+        ),
+    ];
+  }
+
   Future<Map<String, dynamic>> _objeto(String funcao, Map<String, Object?> argumentos) async {
     final resposta = await _chamar('POST', '/rpc/$funcao', corpo: argumentos);
     return jsonDecode(utf8.decode(resposta.bodyBytes)) as Map<String, dynamic>;
@@ -894,6 +986,7 @@ class RepositorioNeon extends Repositorio {
       'GF008' => Falha.pixIndisponivel,
       'GF009' => Falha.planoPermanente,
       'GF010' => Falha.muitasTentativas,
+      'GF011' => Falha.notaRepetida,
       _ when r.statusCode == 401 => Falha.sessaoExpirada,
       _ => Falha.desconhecida,
     };

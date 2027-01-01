@@ -59,6 +59,7 @@ class _TelaPlanoAtivadoState extends State<TelaPlanoAtivado>
         'Até ${plano?.maxCarteiras ?? 10} carteiras separadas',
         'Up to ${plano?.maxCarteiras ?? 10} separate wallets',
       ),
+      context.t('Ler notas fiscais com a câmera', 'Scan receipts with the camera'),
       context.t('Exportar em Excel e SQLite', 'Export to Excel and SQLite'),
       context.t('Relatórios avançados por categoria', 'Advanced reports by category'),
       context.t('Operações automáticas', 'Automatic entries'),

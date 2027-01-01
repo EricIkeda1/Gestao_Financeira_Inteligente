@@ -15,6 +15,7 @@ import 'carteira_compartilhada.dart';
 import 'escolher_plano.dart';
 import 'exportar.dart';
 import 'metas.dart';
+import 'notas.dart';
 
 /// Apresenta o PRO; tocar em um recurso abre ele.
 class TelaPlanos extends StatelessWidget {
@@ -131,6 +132,15 @@ class TelaPlanos extends StatelessWidget {
                         'As Excel or SQLite, wherever you want.',
                       ),
                       aoTocar: () => _abrir(context, const TelaExportar()),
+                    ),
+                    _Recurso(
+                      icone: Icons.qr_code_scanner_rounded,
+                      nome: context.t('Ler nota fiscal', 'Scan receipt'),
+                      texto: context.t(
+                        'Aponte a câmera e guarde cada item da compra.',
+                        'Point the camera and save every item you bought.',
+                      ),
+                      aoTocar: () => _abrir(context, const TelaNotas()),
                     ),
                     _Recurso(
                       icone: Icons.query_stats_rounded,
