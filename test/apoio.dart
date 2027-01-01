@@ -32,22 +32,27 @@ class CofreFalso implements Cofre {
   Future<void> gravar(String? novo) async => valor = novo;
 }
 
-/// A escolha da conta Google, sem o Google.
+/// O navegador e a volta para o app, sem abrir nada.
 class GoogleFalso implements EntradaGoogle {
-  GoogleFalso({this.resposta = 'token-google'});
-
-  /// Nula quando a pessoa fecha a escolha.
-  String? resposta;
-  int saidas = 0;
+  /// O que o navegador manda ao abrir o app de volta.
+  Uri? volta;
+  final abertos = <Uri>[];
 
   @override
   bool get disponivel => true;
 
   @override
-  Future<String?> token() async => resposta;
+  Future<bool> abrir(Uri endereco) async {
+    abertos.add(endereco);
+    return true;
+  }
 
   @override
-  Future<void> sair() async => saidas++;
+  Future<Uri?> retorno() async {
+    final endereco = volta;
+    volta = null;
+    return endereco;
+  }
 }
 
 String jwtFalso(DateTime expira) {
@@ -813,6 +818,7 @@ Future<RepositorioFalso> abrirApp(
   RepositorioFalso? repositorio,
   bool logado = true,
   bool comGoogle = false,
+  GoogleFalso? google,
   http.Response Function(http.Request)? servidor,
   Map<String, Object> preferencias = const {'tema': 'light'},
   Size tela = const Size(390, 844),
@@ -827,7 +833,7 @@ Future<RepositorioFalso> abrirApp(
   final repo = repositorio ?? RepositorioFalso();
   final sessao = Sessao(
     cliente: MockClient((r) async => servidor?.call(r) ?? http.Response('{}', 200)),
-    google: GoogleFalso(),
+    google: google ?? GoogleFalso(),
     cofre: CofreFalso(
       logado
           ? jsonEncode({

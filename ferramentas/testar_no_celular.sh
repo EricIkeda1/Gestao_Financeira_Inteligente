@@ -123,13 +123,24 @@ for destino in $(adb logcat -d -s flutter | sed -n 's/.*EXPORTAR destinos //p' |
 done
 esperar_aviso fim
 
-# Login com o Google: a resposta varia, mas o app não pode cair.
-for _ in $(seq 20); do
-  if adb logcat -d -s flutter | grep "GOOGLE "; then break; fi
-  sleep 2
+# Login com o Google: os dois endereços de volta abrem o app que já estava aberto.
+esperar_google() {
+  for _ in $(seq 30); do
+    if adb logcat -d -s flutter | grep "GOOGLE $1"; then return; fi
+    sleep 1
+  done
+  na_frente
+  adb logcat -d -s flutter ActivityTaskManager | tail -15
+  falhar "o login com o Google não chegou em: $1"
+}
+esperar_google esperando
+antes=$(adb shell pidof "$app")
+for endereco in "gestaofinanceira://entrar?x=1" "https://gestaofinanceirainteligente.vercel.app/entrar?x=2"; do
+  adb shell input keyevent KEYCODE_HOME
+  adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE \
+    -d "'$endereco'" -p "$app"
+  esperar_google "voltou $endereco"
 done
-adb logcat -d -s flutter | grep -q "GOOGLE " || falhar "o login com o Google não respondeu"
-if adb logcat -d -s flutter | grep "GOOGLE " | grep -qiE "NoClassDef|ClassNotFound|MissingPlugin"; then
-  falhar "faltou uma peça do login com o Google"
-fi
-aberto "o login com o Google respondeu"
+[ "$(adb logcat -d -s flutter | grep -c 'GOOGLE esperando')" = 1 ] || falhar "o login com o Google abriu o app duas vezes"
+[ "$antes" = "$(adb shell pidof "$app")" ] || falhar "o app reiniciou na volta do Google"
+aberto "a volta do login com o Google"

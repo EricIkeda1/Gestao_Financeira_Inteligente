@@ -900,17 +900,25 @@ void main() {
     expect(find.text('Esqueceu a senha?'), findsOneWidget);
   });
 
-  testWidgets('entra com o Google pelo login', (tester) async {
+  testWidgets('entra com o Google pelo navegador', (tester) async {
+    final google = GoogleFalso();
     await abrirApp(
       tester,
       logado: false,
-      servidor: (r) => http.Response(
-        jsonEncode({
-          'user': {'name': 'Eric Ikeda', 'email': 'eric@exemplo.com', 'emailVerified': true},
-        }),
-        200,
-        headers: {'set-cookie': 'x.session_token=a; Path=/'},
-      ),
+      google: google,
+      servidor: (r) => r.url.path.endsWith('/sign-in/social')
+          ? http.Response(
+              jsonEncode({'url': 'https://accounts.google.com/x'}),
+              200,
+              headers: {'set-cookie': 'x.session_challange=d; Path=/'},
+            )
+          : http.Response(
+              jsonEncode({
+                'user': {'name': 'Eric Ikeda', 'email': 'eric@exemplo.com', 'emailVerified': true},
+              }),
+              200,
+              headers: {'set-cookie': 'x.session_token=a; Path=/'},
+            ),
     );
     await tester.ensureVisible(find.text('Criar agora'));
     await tester.pumpAndSettle();
@@ -923,34 +931,39 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar com o Google'));
     await tester.pumpAndSettle();
+    expect(google.abertos, hasLength(1));
+    expect(find.byType(TelaEntrar), findsOneWidget);
+
+    Future<void> voltar(String consulta) async {
+      for (final estado in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(estado);
+      }
+      google.volta = Uri.parse('gestaofinanceira://entrar?$consulta');
+      for (final estado in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(estado);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await voltar('error=account_not_linked');
+    expect(find.textContaining('já tem uma conta com senha'), findsOneWidget);
+    await voltar('error=invalid_code');
+    expect(find.textContaining('(invalid_code)'), findsOneWidget);
+    await voltar('neon_auth_session_verifier=abc');
     expect(find.byType(TelaEntrar), findsNothing);
     expect(find.text('Olá, Eric! 👋'), findsOneWidget);
   });
 
-  testWidgets('e-mail que já tem senha explica como ligar o Google', (tester) async {
-    await abrirApp(
-      tester,
-      logado: false,
-      servidor: (_) => http.Response(jsonEncode({'code': 'OAUTH_LINK_ERROR'}), 401),
-    );
-    await tester.ensureVisible(find.text('Continuar com o Google'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continuar com o Google'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('já tem uma conta com senha'), findsOneWidget);
-  });
-
-  testWidgets('quem entrou pelo Google deleta a conta sem senha', (tester) async {
-    final repo = await abrirApp(
-      tester,
-      comGoogle: true,
-      servidor: (_) => http.Response(
-        jsonEncode({
-          'user': {'email': 'eric@exemplo.com'},
-        }),
-        200,
-      ),
-    );
+  testWidgets('quem entrou pelo Google deleta a conta com um código', (tester) async {
+    final repo = await abrirApp(tester, comGoogle: true);
     await abrirMinhaConta(tester);
     expect(find.text('Trocar senha'), findsNothing);
     expect(find.text('Confirmar e-mail'), findsNothing);
@@ -961,6 +974,13 @@ void main() {
     expect(find.text('Sua senha'), findsNothing);
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar código'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deletar para sempre'));
+    await tester.pumpAndSettle();
+    expect(find.text('Digite o código.'), findsOneWidget);
+    expect(repo.usuarioExcluido, isFalse);
+    await tester.enterText(find.byType(TextField), '123456');
     await tester.tap(find.text('Deletar para sempre'));
     await tester.pumpAndSettle();
     expect(repo.usuarioExcluido, isTrue);

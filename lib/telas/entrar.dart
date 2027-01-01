@@ -30,13 +30,22 @@ class _TelaEntrarState extends State<TelaEntrar> {
   late final _verTermos = TapGestureRecognizer()..onTap = () => _abrirTermos(privacidade: false);
   late final _verPrivacidade = TapGestureRecognizer()
     ..onTap = () => _abrirTermos(privacidade: true);
+  late final AppLifecycleListener _ciclo;
   _Modo _modo = _Modo.entrar;
   bool _manter = true;
   bool _ocupado = false;
   String? _erro;
 
   @override
+  void initState() {
+    super.initState();
+    _ciclo = AppLifecycleListener(onResume: _voltouDoGoogle);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _voltouDoGoogle());
+  }
+
+  @override
   void dispose() {
+    _ciclo.dispose();
     for (final c in [_nome, _email, _senha, _confirmacao, _codigo]) {
       c.dispose();
     }
@@ -84,7 +93,23 @@ class _TelaEntrarState extends State<TelaEntrar> {
   }
 
   Future<void> _entrarComGoogle() =>
-      _esperar(() => context.sessao.entrarComGoogle(manter: _manter));
+      _esperar(() => context.sessao.comecarGoogle(manter: _manter));
+
+  /// O navegador abriu o app de volta: termina o login.
+  Future<void> _voltouDoGoogle() async {
+    if (!mounted || _ocupado || !context.sessao.esperandoGoogle) return;
+    await _esperar(context.sessao.terminarGoogle);
+  }
+
+  /// Com o código do erro, quem dá suporte descobre o que aconteceu.
+  String _explicar(Object erro) {
+    final texto = explicarErro(context, erro);
+    final semExplicacao =
+        erro is ErroApp &&
+        erro.detalhe.isNotEmpty &&
+        (erro.falha == Falha.desconhecida || erro.falha == Falha.googleIndisponivel);
+    return semExplicacao ? '$texto\n(${erro.detalhe})' : texto;
+  }
 
   Future<void> _reenviar() => _esperar(() async {
     await context.sessao.pedirCodigo(_email.text);
@@ -102,7 +127,7 @@ class _TelaEntrarState extends State<TelaEntrar> {
     } catch (erro) {
       if (!mounted) return;
       if (erro is ErroApp && erro.falha == Falha.emailEmUso) _mudar(_Modo.entrar);
-      setState(() => _erro = explicarErro(context, erro));
+      setState(() => _erro = _explicar(erro));
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }

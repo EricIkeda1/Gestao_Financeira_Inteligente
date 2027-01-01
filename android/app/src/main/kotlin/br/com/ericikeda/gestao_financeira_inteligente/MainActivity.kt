@@ -18,11 +18,15 @@ import java.io.File
 /**
  * Serviços para o Dart: instalar a atualização baixada e avisar das próximas
  * (`lib/dados/atualizacao.dart`), entregar a planilha que outro app
- * compartilhou (`lib/importacao/arquivo.dart`) e exportar (`Exportacao.kt`).
+ * compartilhou (`lib/importacao/arquivo.dart`), exportar (`Exportacao.kt`) e
+ * receber a volta do login com o Google (`lib/dados/google.dart`).
  */
 class MainActivity : FlutterActivity() {
     /** Pedido de outro app que ainda não foi entregue. */
     private var compartilhado: Intent? = null
+
+    /** Endereço com que o navegador abriu o app depois do login com o Google. */
+    private var retornoDoGoogle: String? = null
 
     /** A pessoa tocou na notificação de versão nova. */
     private var atualizacaoPedida = false
@@ -43,7 +47,10 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun guardar(intent: Intent) {
-        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW) {
+        val endereco = intent.data
+        if (intent.action == Intent.ACTION_VIEW && endereco != null && endereco.scheme != "content") {
+            retornoDoGoogle = endereco.toString()
+        } else if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_VIEW) {
             compartilhado = intent
         }
         if (intent.action == AvisoDeVersao.ABRIR) atualizacaoPedida = true
@@ -84,6 +91,15 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/arquivo")
             .setMethodCallHandler { chamada, resposta ->
                 if (chamada.method == "pegar") entregar(resposta) else resposta.notImplemented()
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/entrar")
+            .setMethodCallHandler { chamada, resposta ->
+                if (chamada.method == "retorno") {
+                    resposta.success(retornoDoGoogle)
+                    retornoDoGoogle = null
+                } else {
+                    resposta.notImplemented()
+                }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/exportar")
             .setMethodCallHandler(exportacao::atender)

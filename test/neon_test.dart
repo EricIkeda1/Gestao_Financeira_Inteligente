@@ -65,56 +65,97 @@ void main() {
       expect(pedidos.last.headers['Cookie'], _cookie);
     });
 
-    test('entra com o Google, lembra disso e confere a mesma conta', () async {
-      final cofre = CofreFalso();
-      final google = GoogleFalso();
-      final pedidos = <http.Request>[];
-      var email = 'e@gmail.com';
-      var erro = '';
-      final sessao = Sessao(
+    group('Google', () {
+      const desafio = '__Secure-neon-auth.session_challange=xyz';
+      late CofreFalso cofre;
+      late GoogleFalso google;
+      late List<http.Request> pedidos;
+      late http.Response troca;
+      Sessao criar() => Sessao(
+        url: 'https://auth',
         cofre: cofre,
         google: google,
         cliente: MockClient((r) async {
           pedidos.add(r);
-          if (erro.isNotEmpty) return _json({'code': erro}, 401);
-          return _json(
-            {
-              'redirect': false,
-              'user': {'name': 'Eric', 'email': email, 'emailVerified': true},
-            },
-            200,
-            {'set-cookie': '$_cookie; Path=/'},
-          );
+          return switch (r.url.path) {
+            '/sign-in/social' => _json(
+              {'url': 'https://accounts.google.com/x', 'redirect': true},
+              200,
+              {'set-cookie': 'outro=1; Path=/,$desafio; Path=/; HttpOnly'},
+            ),
+            '/get-session' => troca,
+            _ => _json({'success': true}),
+          };
         }),
       );
-      await sessao.iniciar();
-      google.resposta = null;
-      expect(await sessao.entrarComGoogle(), isFalse);
-      expect(pedidos, isEmpty);
+      Uri volta(String consulta) =>
+          Uri.parse('https://gestaofinanceirainteligente.vercel.app/entrar?$consulta');
 
-      google.resposta = 'abc';
-      erro = 'OAUTH_LINK_ERROR';
-      await expectLater(sessao.entrarComGoogle(), _falha(Falha.googleNaoLigado));
-      erro = 'INVALID_TOKEN';
-      await expectLater(sessao.entrarComGoogle(), _falha(Falha.googleIndisponivel));
-      expect(sessao.estado, EstadoSessao.fora);
-
-      erro = '';
-      expect(await sessao.entrarComGoogle(), isTrue);
-      expect(pedidos.last.url.path, endsWith('/sign-in/social'));
-      expect(jsonDecode(pedidos.last.body), {
-        'provider': 'google',
-        'idToken': {'token': 'abc'},
+      setUp(() {
+        cofre = CofreFalso();
+        google = GoogleFalso();
+        pedidos = [];
+        troca = _json(
+          {
+            'session': {'id': 's'},
+            'user': {'name': 'Eric', 'email': 'e@gmail.com', 'emailVerified': true},
+          },
+          200,
+          {'set-cookie': '$_cookie; Path=/'},
+        );
       });
-      expect((sessao.comGoogle, sessao.emailConfirmado), (true, true));
-      expect(jsonDecode(cofre.valor!), containsPair('google', true));
 
-      expect(await sessao.conferirGoogle(), isTrue);
-      email = 'outra@gmail.com';
-      await expectLater(sessao.conferirGoogle(), _falha(Falha.googleOutraConta));
+      test('abre o navegador e termina o login quando ele volta', () async {
+        var sessao = criar();
+        await sessao.iniciar();
+        google.volta = volta('neon_auth_session_verifier=falso');
+        expect(await sessao.terminarGoogle(), isFalse);
+        expect(pedidos, isEmpty);
 
-      await sessao.sair();
-      expect((google.saidas, sessao.comGoogle, cofre.valor), (1, false, null));
+        await sessao.comecarGoogle();
+        expect(google.abertos.single.host, 'accounts.google.com');
+        expect(
+          jsonDecode(pedidos.single.body),
+          containsPair('callbackURL', 'https://gestaofinanceirainteligente.vercel.app/entrar'),
+        );
+
+        // O Android fechou o app enquanto a pessoa estava no navegador.
+        sessao = criar();
+        await sessao.iniciar();
+        expect(sessao.estado, EstadoSessao.fora);
+        google.volta = null;
+        expect(await sessao.terminarGoogle(), isFalse);
+        google.volta = volta('neon_auth_session_verifier=abc');
+        expect(await sessao.terminarGoogle(), isTrue);
+        expect(pedidos.last.url.queryParameters, {'neon_auth_session_verifier': 'abc'});
+        expect(pedidos.last.headers['Cookie'], desafio);
+        expect((sessao.estado, sessao.comGoogle), (EstadoSessao.dentro, true));
+        expect(sessao.emailConfirmado, isTrue);
+        final salvo = jsonDecode(cofre.valor!) as Map;
+        expect((salvo['cookie'], salvo['google'], salvo['desafio']), (_cookie, true, null));
+
+        await sessao.conferirCodigo(' 123 ');
+        expect(jsonDecode(pedidos.last.body), {
+          'email': 'e@gmail.com',
+          'otp': '123',
+          'type': 'sign-in',
+        });
+      });
+
+      test('explica a recusa e a troca que falhou', () async {
+        final sessao = criar();
+        await sessao.comecarGoogle();
+        google.volta = volta('error=account_not_linked');
+        await expectLater(sessao.terminarGoogle(), _falha(Falha.googleNaoLigado));
+        google.volta = volta('error=access_denied');
+        expect(await sessao.terminarGoogle(), isFalse);
+        google.volta = volta('error=invalid_code');
+        await expectLater(sessao.terminarGoogle(), _falha(Falha.googleIndisponivel));
+        google.volta = volta('neon_auth_session_verifier=abc');
+        troca = _json(null);
+        await expectLater(sessao.terminarGoogle(), _falha(Falha.googleIndisponivel));
+        expect(sessao.estado, isNot(EstadoSessao.dentro));
+      });
     });
 
     test('confirma o e-mail com o código e troca a sessão', () async {

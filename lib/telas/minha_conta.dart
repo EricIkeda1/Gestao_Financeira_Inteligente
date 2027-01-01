@@ -409,7 +409,9 @@ class _FolhaDeletar extends StatefulWidget {
 }
 
 class _FolhaDeletarState extends State<_FolhaDeletar> {
+  /// A senha ou, para quem entrou pelo Google, o código mandado por e-mail.
   final _senha = TextEditingController();
+  bool _codigoEnviado = false;
   String? _erro;
   bool _entendi = false;
   bool _ocupado = false;
@@ -422,8 +424,12 @@ class _FolhaDeletarState extends State<_FolhaDeletar> {
 
   Future<void> _deletar() async {
     final comGoogle = context.sessao.comGoogle;
-    if (!comGoogle && _senha.text.isEmpty) {
-      setState(() => _erro = context.t('Digite sua senha.', 'Enter your password.'));
+    if ((!comGoogle || _codigoEnviado) && _senha.text.trim().isEmpty) {
+      setState(
+        () => _erro = comGoogle
+            ? context.t('Digite o código.', 'Enter the code.')
+            : context.t('Digite sua senha.', 'Enter your password.'),
+      );
       return;
     }
     setState(() {
@@ -438,8 +444,15 @@ class _FolhaDeletarState extends State<_FolhaDeletar> {
     try {
       if (!comGoogle) {
         await sessao.conferirSenha(_senha.text);
-      } else if (!await sessao.conferirGoogle()) {
-        if (mounted) setState(() => _ocupado = false);
+      } else if (_codigoEnviado) {
+        await sessao.conferirCodigo(_senha.text);
+      } else {
+        await sessao.pedirCodigoParaConferir();
+        if (!mounted) return;
+        setState(() {
+          _codigoEnviado = true;
+          _ocupado = false;
+        });
         return;
       }
       await repositorio.excluirUsuario();
@@ -458,6 +471,7 @@ class _FolhaDeletarState extends State<_FolhaDeletar> {
   Widget build(BuildContext context) {
     final c = context.cores;
     final assinatura = context.repositorio.assinatura;
+    final comGoogle = context.sessao.comGoogle;
     return FolhaFormulario(
       titulo: context.t('Deletar conta', 'Delete account'),
       filhos: [
@@ -485,31 +499,43 @@ class _FolhaDeletarState extends State<_FolhaDeletar> {
           ),
         ],
         const SizedBox(height: 16),
-        if (context.sessao.comGoogle) ...[
+        if (comGoogle)
           Text(
-            context.t(
-              'Para confirmar que é você, vamos pedir para escolher a sua conta Google.',
-              'To confirm it is you, we will ask you to choose your Google account.',
-            ),
+            _codigoEnviado
+                ? context.t(
+                    'Enviamos um código para ${context.sessao.email}. Veja também a caixa de spam.',
+                    'We sent a code to ${context.sessao.email}. Check your spam folder too.',
+                  )
+                : context.t(
+                    'Para confirmar que é você, vamos mandar um código para '
+                        '${context.sessao.email}.',
+                    'To confirm it is you, we will send a code to ${context.sessao.email}.',
+                  ),
             style: const TextStyle(height: 1.45),
           ),
+        if (comGoogle && !_codigoEnviado) ...[
           if (_erro case final erro?)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(erro, style: TextStyle(color: c.erro)),
             ),
-        ] else
+        ] else ...[
+          if (comGoogle) const SizedBox(height: 12),
           TextField(
             controller: _senha,
-            obscureText: true,
+            obscureText: !comGoogle,
+            keyboardType: comGoogle ? TextInputType.number : null,
             maxLength: 128,
-            autofillHints: const [AutofillHints.password],
+            autofillHints: [comGoogle ? AutofillHints.oneTimeCode : AutofillHints.password],
             decoration: InputDecoration(
-              labelText: context.t('Sua senha', 'Your password'),
+              labelText: comGoogle
+                  ? context.t('Código', 'Code')
+                  : context.t('Sua senha', 'Your password'),
               counterText: '',
               errorText: _erro,
             ),
           ),
+        ],
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
@@ -530,7 +556,9 @@ class _FolhaDeletarState extends State<_FolhaDeletar> {
           ),
           onPressed: _entendi && !_ocupado ? _deletar : null,
           child: Text(
-            _ocupado
+            comGoogle && !_codigoEnviado
+                ? context.t('Enviar código', 'Send code')
+                : _ocupado
                 ? context.t('Deletando...', 'Deleting...')
                 : context.t('Deletar para sempre', 'Delete forever'),
           ),

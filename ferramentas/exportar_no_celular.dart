@@ -47,11 +47,11 @@ Future<void> main() async {
     debugPrint('EXPORTAR direto ${destino.name}');
   }
   debugPrint('EXPORTAR fim');
-  // Sem conta Google no celular virtual: só não pode faltar nenhuma peça.
-  try {
-    final token = await const GoogleDoAparelho().token().timeout(const Duration(seconds: 25));
-    debugPrint('GOOGLE ${token == null ? 'fechado' : 'token'}');
-  } catch (erro) {
-    debugPrint('GOOGLE $erro');
+  // A volta do login com o Google: o script abre o endereço como o navegador faria.
+  debugPrint('GOOGLE esperando');
+  for (var i = 0; i < 40; i++) {
+    final volta = await const GoogleDoAparelho().retorno();
+    if (volta != null) debugPrint('GOOGLE voltou $volta');
+    await Future<void>.delayed(const Duration(seconds: 1));
   }
 }

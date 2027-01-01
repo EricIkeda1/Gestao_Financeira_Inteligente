@@ -9,7 +9,6 @@ enum Falha {
   codigoInvalido,
   googleIndisponivel,
   googleNaoLigado,
-  googleOutraConta,
   muitasTentativas,
   sessaoExpirada,
   emUso,
@@ -31,7 +30,7 @@ class ErroApp implements Exception {
 
   final Falha falha;
 
-  /// Só para diagnóstico; não é mostrado na tela.
+  /// Para diagnóstico. Só a tela de login mostra, quando não sabe explicar o erro.
   final String detalhe;
 
   @override
