@@ -6,7 +6,6 @@ import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/dados/pro.dart';
 import 'package:gestao_financeira_inteligente/dados/repositorio.dart';
 import 'package:gestao_financeira_inteligente/dados/sessao.dart';
-import 'package:gestao_financeira_inteligente/notas/nota.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -397,93 +396,6 @@ void main() {
       await repo.preparar();
       expect(repo.lancadasAgora, 0);
       expect(repo.carteira, isNotNull);
-    });
-
-    test('guarda a nota, lista, abre os itens e procura um produto', () async {
-      final (repo, pedidos) = await criar(
-        (r) => switch ((r.method, r.url.path)) {
-          ('POST', '/rest/v1/rpc/guardar_nota') when r.body.contains('repetida') => _json({
-            'code': 'GF011',
-          }, 400),
-          ('POST', '/rest/v1/rpc/guardar_nota') => _json('m9'),
-          ('GET', '/rest/v1/notas_com_movimento') => _json([
-            {
-              'movimento_id': 'm9',
-              'loja': 'MERCADO X',
-              'quantos': 2,
-              'valor': 39,
-              'data_hora': '2025-11-20T18:42:00',
-            },
-          ]),
-          ('GET', '/rest/v1/notas') when r.url.queryParameters['movimento_id'] == 'eq.m9' => _json([
-            {
-              'loja': 'MERCADO X',
-              'desconto': 1.15,
-              'itens': [
-                ['CEBOLA KG', 0.79, 'KG', 2.98, 2.35],
-              ],
-            },
-          ]),
-          ('GET', '/rest/v1/notas') => _json(const <Object>[]),
-          ('POST', '/rest/v1/rpc/buscar_itens') => _json([
-            {
-              'data_hora': '2025-11-20T18:42:00',
-              'loja': 'MERCADO X',
-              'movimento_id': 'm9',
-              'nome': 'CEBOLA KG',
-              'quantidade': 0.79,
-              'unidade': 'KG',
-              'unitario': 2.98,
-              'total': 2.35,
-            },
-          ]),
-          _ => null,
-        },
-      );
-      final nota = NotaFiscal(
-        chave: '4' * 44,
-        loja: 'MERCADO X',
-        quando: DateTime(2025, 11, 20, 18, 42),
-        centavos: 3900,
-        desconto: 115,
-        itens: const [
-          ItemDaNota(
-            nome: 'CEBOLA KG',
-            quantidade: 0.79,
-            unidade: 'KG',
-            unitario: 2.98,
-            centavos: 235,
-          ),
-        ],
-      );
-      await repo.guardarNota(nota, descricao: 'Mercado X', categoriaId: 'c1');
-      expect(jsonDecode(pedidos.last.body), {
-        'p_carteira': 'w1',
-        'p_nota': {
-          'chave': '4' * 44,
-          'loja': 'MERCADO X',
-          'valor': '39.00',
-          'desconto': '1.15',
-          'descricao': 'Mercado X',
-          'categoria_id': 'c1',
-          'data_hora': '2025-11-20T18:42:00',
-          'itens': [
-            ['CEBOLA KG', 0.79, 'KG', 2.98, 2.35],
-          ],
-        },
-      });
-      expect(repo.notasGuardadas, 1);
-      await expectLater(
-        repo.guardarNota(nota, descricao: 'repetida', categoriaId: 'c1'),
-        _falha(Falha.notaRepetida),
-      );
-      final lista = await repo.notas();
-      expect((lista.single.quantos, lista.single.centavos), (2, 3900));
-      final detalhe = await repo.notaDoMovimento('m9');
-      expect((detalhe!.desconto, detalhe.itens.single.centavos), (115, 235));
-      expect(await repo.notaDoMovimento('outro'), isNull);
-      final achados = await repo.buscarItens('cebola');
-      expect((achados.single.item.quantidade, achados.single.loja), (0.79, 'MERCADO X'));
     });
 
     test('análises, metas e automáticas conversam com o banco', () async {

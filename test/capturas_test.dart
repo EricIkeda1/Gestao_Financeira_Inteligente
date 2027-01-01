@@ -138,9 +138,7 @@ void main() {
           ),
         );
       }
-      await repo.guardarNota(notaDeExemplo, descricao: 'Mercado do Bairro', categoriaId: 'mercado');
       for (final (opcao, nome) in [
-        ('Ler nota fiscal', '19_notas'),
         ('Relatórios avançados', '16_relatorios_avancados'),
         ('Operações automáticas', '17_automaticas'),
         ('Metas e objetivos', '18_metas'),
@@ -150,13 +148,6 @@ void main() {
         await tester.tap(find.text(opcao));
         await tester.pumpAndSettle();
         await foto(nome);
-        if (opcao == 'Ler nota fiscal') {
-          await tester.tap(find.text('Mercado do Bairro'));
-          await tester.pumpAndSettle();
-          await foto('19b_itens_da_nota');
-          await tester.tap(find.byTooltip('Voltar').last);
-          await tester.pumpAndSettle();
-        }
         if (opcao == 'Relatórios avançados') {
           await tester.tap(find.text('Mercado').last);
           await tester.pumpAndSettle();

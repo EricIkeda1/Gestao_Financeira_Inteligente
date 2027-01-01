@@ -20,8 +20,6 @@ App em Flutter para controlar receitas e despesas, com banco de dados Neon (Post
   Play ainda não foi ligado.
 - **Importar dados**: lê Excel (.xlsx), CSV, tabela colada, extrato em OFX e banco SQLite de outro
   app (.sqlite, .db ou um backup em .zip). O app descobre as colunas, evita lançamentos repetidos e guarda um histórico que dá para desfazer.
-- **Ler nota fiscal** (PRO): a câmera lê o QR Code do cupom, o app abre a página da Secretaria da Fazenda
-  e guarda a loja, o total e cada item. Dá para procurar um produto e comparar os preços.
 - **Relatórios avançados** (PRO): cada categoria comparada com o período anterior, com média, histórico
   e os maiores lançamentos.
 - **Operações automáticas** (PRO): receitas e despesas que se repetem. Quem lança é o banco, quando o
@@ -117,7 +115,6 @@ variables > Actions**:
 | --- | --- |
 | `lib/dados` | Login, acesso ao Neon e modelos |
 | `lib/importacao` | Leitura de planilhas e detecção das colunas |
-| `lib/notas` | Leitura das notas fiscais pelo QR Code |
 | `lib/exportacao` | Geração dos arquivos Excel e SQLite e o envio para outros apps |
 | `lib/telas` | As telas do app |
 | `lib/widgets` | Peças usadas em várias telas, como gráficos e campos |

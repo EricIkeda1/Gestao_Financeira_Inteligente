@@ -58,8 +58,6 @@ kotlin {
 dependencies {
     // FileProvider, usado para abrir a atualização baixada.
     implementation("androidx.core:core:1.13.1")
-    // Leitor de QR Code do Google, usado nas notas fiscais. A câmera é dele.
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }
 
 flutter {

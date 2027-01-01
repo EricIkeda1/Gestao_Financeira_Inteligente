@@ -8,7 +8,6 @@
     <application
         android:label="Gestão Financeira"
         android:allowBackup="false"
-        android:networkSecurityConfig="@xml/rede"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -66,11 +65,6 @@
             android:name=".AvisoDeVersao"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
-        <activity
-            android:name=".PaginaDaNota"
-            android:exported="false"
-            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|density|uiMode"
-            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
         <receiver
             android:name=".DesligarAviso"
             android:exported="false" />
@@ -83,10 +77,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/atualizacao" />
         </provider>
-        <!-- O Google baixa o leitor de QR Code junto com o app. -->
-        <meta-data
-            android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="barcode_ui" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

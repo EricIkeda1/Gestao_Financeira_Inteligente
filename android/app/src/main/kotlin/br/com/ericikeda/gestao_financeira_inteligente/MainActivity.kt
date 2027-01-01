@@ -18,8 +18,7 @@ import java.io.File
 /**
  * Serviços para o Dart: instalar a atualização baixada e avisar das próximas
  * (`lib/dados/atualizacao.dart`), entregar a planilha que outro app
- * compartilhou (`lib/importacao/arquivo.dart`), exportar (`Exportacao.kt`) e ler
- * notas fiscais (`LeitorDeNota.kt`).
+ * compartilhou (`lib/importacao/arquivo.dart`) e exportar (`Exportacao.kt`).
  */
 class MainActivity : FlutterActivity() {
     /** Pedido de outro app que ainda não foi entregue. */
@@ -29,7 +28,6 @@ class MainActivity : FlutterActivity() {
     private var atualizacaoPedida = false
 
     private val exportacao by lazy { Exportacao(this) }
-    private val leitorDeNota by lazy { LeitorDeNota(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,8 +87,6 @@ class MainActivity : FlutterActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/exportar")
             .setMethodCallHandler(exportacao::atender)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/nota")
-            .setMethodCallHandler(leitorDeNota::atender)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/atualizacao")
             .setMethodCallHandler { chamada, resposta ->
                 try {
@@ -134,7 +130,6 @@ class MainActivity : FlutterActivity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == Exportacao.PEDIDO) exportacao.escolhida(resultCode, data)
-        if (requestCode == LeitorDeNota.PEDIDO) leitorDeNota.terminou(resultCode, data)
     }
 
     /** O Android 13 exige permissão para notificar. Pergunta uma vez só. */

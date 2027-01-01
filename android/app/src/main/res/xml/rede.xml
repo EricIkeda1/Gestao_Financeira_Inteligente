@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- O QR Code das notas do Paraná e de outros estados leva a um endereço http. -->
-<network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">gov.br</domain>
-    </domain-config>
-</network-security-config>

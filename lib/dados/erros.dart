@@ -15,7 +15,6 @@ enum Falha {
   precisaFamilia,
   precisaPro,
   pixIndisponivel,
-  notaRepetida,
   planoPermanente,
   carteiraCheia,
   conviteInvalido,
