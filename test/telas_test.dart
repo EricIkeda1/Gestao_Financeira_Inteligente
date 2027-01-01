@@ -303,7 +303,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
     await tester.pumpAndSettle();
-    expect(find.text('Sign in to your account'), findsOneWidget);
+    expect(find.text('Forgot password?'), findsOneWidget);
   });
 
   testWidgets('faz só as consultas necessárias', (tester) async {
@@ -891,6 +891,8 @@ void main() {
     await tester.tap(find.text('Enviar outro código'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Enviamos outro código.'), findsOneWidget);
+    // Espera o aviso sair de cima do botão.
+    await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Voltar para o login'));
     await tester.pumpAndSettle();
