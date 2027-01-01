@@ -891,12 +891,10 @@ void main() {
     await tester.tap(find.text('Enviar outro código'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Enviamos outro código.'), findsOneWidget);
-    // Espera o aviso sair de cima do botão.
-    await tester.pump(const Duration(seconds: 5));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Voltar para o login'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Voltar para o login'));
+    expect(find.text('Recuperar sua senha'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Esqueceu a senha?'), findsOneWidget);
   });

@@ -128,7 +128,7 @@ jobs:
             desfeitos=$(git log --format=%B "$anterior..HEAD" | sed -nE 's/^This reverts commit ([0-9a-f]{40}).*/\1/p')
             desfeitos+=" $(git log --format=%H --grep='^This reverts commit' "$anterior..HEAD")"
             notas=$(git log --format='%H %s' "$anterior..HEAD" \
-              | grep -vF "$(printf '%s\n' nenhum $desfeitos)" | cut -d' ' -f2-)
+              | grep -vF "$(printf '%s\n' nenhum $desfeitos)" | cut -d' ' -f2- | awk '!visto[$0]++')
           else
             notas="Atualização pelo próprio app"
           fi
