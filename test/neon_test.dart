@@ -365,6 +365,18 @@ void main() {
       );
     });
 
+    test('percebe quando o plano voltou de uma conta apagada', () async {
+      for (final voltou in [true, false]) {
+        final (repo, _) = await criar(
+          (r) => r.url.path == '/rest/v1/rpc/abrir_app'
+              ? _json({...abertura(jsonDecode(r.body) as Map), 'plano_devolvido': voltou})
+              : null,
+        );
+        await repo.preparar();
+        expect(repo.planoDevolvido, voltou);
+      }
+    });
+
     test('operações automáticas: lança o que venceu ao abrir, e só então', () async {
       for (final (proxima, esperado) in [('2020-01-05', 2), ('2099-01-05', 0), (null, 0)]) {
         final (repo, pedidos) = await criar(

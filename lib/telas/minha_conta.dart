@@ -23,11 +23,12 @@ class TelaMinhaConta extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.cores;
     final sessao = context.sessao;
+    final repositorio = context.repositorio;
     return Scaffold(
       appBar: Cabecalho(titulo: context.t('Minha conta', 'My account')),
       body: Coluna(
         child: ListenableBuilder(
-          listenable: Listenable.merge([sessao, context.repositorio]),
+          listenable: Listenable.merge([sessao, repositorio]),
           builder: (context, _) => ListView(
             padding: const EdgeInsets.fromLTRB(margem, 12, margem, 24),
             children: [
@@ -71,16 +72,20 @@ class TelaMinhaConta extends StatelessWidget {
                 aoTocar: () => _abrir(context, const _FolhaSenha()),
                 ultimo: true,
               ),
-              ItemOpcao(
-                estilo: EstiloItem.perigo,
-                icone: Icons.delete_forever_outlined,
-                nome: context.t('Deletar conta', 'Delete account'),
-                detalhe: context.t(
-                  'Apaga sua conta e todos os lançamentos.',
-                  'Deletes your account and all entries.',
+              // Quem tem o plano permanente não apaga a conta por aqui. Antes de
+              // carregar, ainda não dá para saber.
+              if (repositorio.carteira != null &&
+                  !(repositorio.assinatura?.permanente ?? false))
+                ItemOpcao(
+                  estilo: EstiloItem.perigo,
+                  icone: Icons.delete_forever_outlined,
+                  nome: context.t('Deletar conta', 'Delete account'),
+                  detalhe: context.t(
+                    'Apaga sua conta e todos os lançamentos.',
+                    'Deletes your account and all entries.',
+                  ),
+                  aoTocar: () => _abrir(context, const _FolhaDeletar()),
                 ),
-                aoTocar: () => _abrir(context, const _FolhaDeletar()),
-              ),
             ],
           ),
         ),
@@ -328,6 +333,7 @@ class _FolhaDeletarState extends State<_FolhaDeletar> {
   @override
   Widget build(BuildContext context) {
     final c = context.cores;
+    final assinatura = context.repositorio.assinatura;
     return FolhaFormulario(
       titulo: context.t('Deletar conta', 'Delete account'),
       filhos: [
@@ -340,6 +346,20 @@ class _FolhaDeletarState extends State<_FolhaDeletar> {
           ),
           style: const TextStyle(height: 1.45),
         ),
+        if (assinatura != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            context.t(
+              'Só o seu plano fica guardado (${nomeDoPlano(context, assinatura.planoId)}, até '
+                  '${context.formatos.dataCompleta(assinatura.validaAte)}). Para ele voltar, crie a '
+                  'conta com este mesmo e-mail.',
+              'Only your plan is kept (${nomeDoPlano(context, assinatura.planoId)}, until '
+                  '${context.formatos.dataCompleta(assinatura.validaAte)}). To get it back, sign up '
+                  'with this same email.',
+            ),
+            style: const TextStyle(height: 1.45, fontWeight: FontWeight.w600),
+          ),
+        ],
         const SizedBox(height: 16),
         TextField(
           controller: _senha,

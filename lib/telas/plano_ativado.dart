@@ -11,8 +11,11 @@ import 'planos.dart';
 
 /// Comemora uma assinatura nova, uma única vez.
 class TelaPlanoAtivado extends StatefulWidget {
-  const TelaPlanoAtivado({super.key, required this.assinatura});
+  const TelaPlanoAtivado({super.key, required this.assinatura, this.devolvido = false});
   final Assinatura assinatura;
+
+  /// Voltou de uma conta apagada, em vez de ser uma assinatura nova.
+  final bool devolvido;
 
   @override
   State<TelaPlanoAtivado> createState() => _TelaPlanoAtivadoState();
@@ -92,13 +95,22 @@ class _TelaPlanoAtivadoState extends State<TelaPlanoAtivado>
               ),
             ),
             Text(
-              context.t('Plano ativado com sucesso! 🎉', 'Plan activated! 🎉'),
+              widget.devolvido
+                  ? context.t('Seu plano voltou! 🎉', 'Your plan is back! 🎉')
+                  : context.t('Plano ativado com sucesso! 🎉', 'Plan activated! 🎉'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Text(
-              context.t('Você agora é $nome.', 'You are now $nome.'),
+              widget.devolvido
+                  ? context.t(
+                      'Você continua no $nome. ${validadeDaAssinatura(context, widget.assinatura)}.\n\n'
+                          'Os dados da conta antiga foram apagados com ela e não voltam.',
+                      'You are still on $nome. ${validadeDaAssinatura(context, widget.assinatura)}.\n\n'
+                          'The data from your old account was deleted with it and cannot be recovered.',
+                    )
+                  : context.t('Você agora é $nome.', 'You are now $nome.'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16),
             ),

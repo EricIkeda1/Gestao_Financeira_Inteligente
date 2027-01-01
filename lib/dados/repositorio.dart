@@ -126,6 +126,9 @@ abstract class Repositorio extends ChangeNotifier {
   /// Nula no plano Gratuito.
   Assinatura? get assinatura;
 
+  /// A conta é nova, mas o plano voltou da que foi apagada com o mesmo e-mail.
+  bool planoDevolvido = false;
+
   /// Espera o primeiro carregamento.
   Future<void> preparar();
 
@@ -155,7 +158,8 @@ abstract class Repositorio extends ChangeNotifier {
   /// Confere no Mercado Pago. Quando está pago, o plano já foi liberado.
   Future<SituacaoPix> verPix(String id);
 
-  /// Apaga o usuário e todos os dados dele. Não tem volta.
+  /// Apaga o usuário e todos os dados dele. Não tem volta: só o plano em dia fica
+  /// guardado, para quem criar outra conta com o mesmo e-mail.
   Future<void> excluirUsuario();
 
   void atualizar() => notifyListeners();
@@ -216,6 +220,7 @@ class RepositorioNeon extends Repositorio {
     _categorias = const [];
     _carteiras = const [];
     _assinatura = null;
+    planoDevolvido = false;
     _carteiraId = null;
     _contaPrincipal = null;
     _preparo = null;
@@ -258,6 +263,8 @@ class RepositorioNeon extends Repositorio {
     _planos = ler('planos', Plano.deJson);
     final assinatura = corpo['assinatura'] as Map<String, dynamic>?;
     _assinatura = assinatura == null ? null : Assinatura.deJson(assinatura);
+    // O banco avisa uma vez só, na primeira abertura.
+    if (corpo['plano_devolvido'] == true) planoDevolvido = true;
     _contaPrincipal = corpo['conta_principal'] as String;
     _carteiraId = corpo['atual'] as String;
     aoTrocarCarteira?.call(_carteiraId!);

@@ -162,20 +162,24 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     );
   }
 
-  /// Mostra a tela de "plano ativado" uma vez para cada assinatura nova.
+  /// Mostra a tela de "plano ativado" uma vez para cada assinatura nova ou que voltou.
   void _comemorarPlano() {
     if (!mounted) return;
     final assinatura = _repositorio?.assinatura;
+    final devolvido = _repositorio?.planoDevolvido ?? false;
     final preferencias = context.preferencias;
     if (assinatura == null ||
-        assinatura.cancelada ||
+        (assinatura.cancelada && !devolvido) ||
         preferencias.planoComemorado == assinatura.chave) {
       return;
     }
     preferencias.planoComemorado = assinatura.chave;
+    _repositorio?.planoDevolvido = false;
     Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => TelaPlanoAtivado(assinatura: assinatura)),
+      MaterialPageRoute<void>(
+        builder: (_) => TelaPlanoAtivado(assinatura: assinatura, devolvido: devolvido),
+      ),
     );
   }
 

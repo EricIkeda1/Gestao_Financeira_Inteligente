@@ -764,6 +764,53 @@ void main() {
     expect(find.text('Conta deletada.'), findsOneWidget);
   });
 
+  Future<void> abrirMinhaConta(WidgetTester tester) async {
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Minha conta'), 200);
+    await tester.ensureVisible(find.text('Minha conta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Minha conta'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('com plano permanente, Minha conta não mostra Deletar conta', (tester) async {
+    final repo = RepositorioFalso()..assinarFamilia(validaAte: DateTime(2099, 12, 31));
+    await abrirApp(tester, repositorio: repo);
+    await tester.tap(find.text('Começar a usar'));
+    await tester.pumpAndSettle();
+    await abrirMinhaConta(tester);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(find.text('Trocar senha'), findsOneWidget);
+    expect(find.text('Deletar conta'), findsNothing);
+  });
+
+  testWidgets('com plano em dia, avisa que só ele fica guardado', (tester) async {
+    final repo = RepositorioFalso()..assinarFamilia();
+    await abrirApp(tester, repositorio: repo);
+    await tester.tap(find.text('Começar a usar'));
+    await tester.pumpAndSettle();
+    await abrirMinhaConta(tester);
+    await tester.ensureVisible(find.text('Deletar conta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deletar conta'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('(PRO Família, até 23/Dez/2025)'), findsOneWidget);
+    expect(find.textContaining('mesmo e-mail'), findsOneWidget);
+  });
+
+  testWidgets('quem volta com o mesmo e-mail vê que o plano voltou e os dados não', (tester) async {
+    final repo = RepositorioFalso(comDados: false)
+      ..assinarFamilia()
+      ..planoDevolvido = true;
+    await abrirApp(tester, repositorio: repo);
+    expect(find.textContaining('Seu plano voltou!'), findsOneWidget);
+    expect(find.textContaining('Vale até 23/Dez/2025'), findsOneWidget);
+    expect(find.textContaining('foram apagados'), findsOneWidget);
+    expect(find.textContaining('Plano ativado'), findsNothing);
+  });
+
   testWidgets('erro ao carregar oferece nova tentativa', (tester) async {
     final repo = RepositorioFalso()..falharCom = const ErroApp(Falha.semConexao);
     await abrirApp(tester, repositorio: repo);

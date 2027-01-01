@@ -121,7 +121,11 @@ jobs:
         run: |
           anterior=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
           if [ -n "$anterior" ]; then
-            notas=$(git log --format=%s "$anterior..HEAD")
+            # O que foi desfeito antes de publicar não aparece nas novidades.
+            desfeitos=$(git log --format=%B "$anterior..HEAD" | sed -nE 's/^This reverts commit ([0-9a-f]{40}).*/\1/p')
+            desfeitos+=" $(git log --format=%H --grep='^This reverts commit' "$anterior..HEAD")"
+            notas=$(git log --format='%H %s' "$anterior..HEAD" \
+              | grep -vF "$(printf '%s\n' nenhum $desfeitos)" | cut -d' ' -f2-)
           else
             notas="Atualização pelo próprio app"
           fi
