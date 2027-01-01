@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestao_financeira_inteligente/dados/atualizacao.dart';
 import 'package:gestao_financeira_inteligente/dados/erros.dart';
+import 'package:gestao_financeira_inteligente/dados/google.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/dados/pro.dart';
 import 'package:gestao_financeira_inteligente/dados/recursos_pro.dart';
@@ -29,6 +30,24 @@ class CofreFalso implements Cofre {
 
   @override
   Future<void> gravar(String? novo) async => valor = novo;
+}
+
+/// A escolha da conta Google, sem o Google.
+class GoogleFalso implements EntradaGoogle {
+  GoogleFalso({this.resposta = 'token-google'});
+
+  /// Nula quando a pessoa fecha a escolha.
+  String? resposta;
+  int saidas = 0;
+
+  @override
+  bool get disponivel => true;
+
+  @override
+  Future<String?> token() async => resposta;
+
+  @override
+  Future<void> sair() async => saidas++;
 }
 
 String jwtFalso(DateTime expira) {
@@ -793,6 +812,8 @@ Future<RepositorioFalso> abrirApp(
   WidgetTester tester, {
   RepositorioFalso? repositorio,
   bool logado = true,
+  bool comGoogle = false,
+  http.Response Function(http.Request)? servidor,
   Map<String, Object> preferencias = const {'tema': 'light'},
   Size tela = const Size(390, 844),
   Atualizacao? atualizacao,
@@ -805,10 +826,16 @@ Future<RepositorioFalso> abrirApp(
 
   final repo = repositorio ?? RepositorioFalso();
   final sessao = Sessao(
-    cliente: MockClient((_) async => http.Response('{}', 200)),
+    cliente: MockClient((r) async => servidor?.call(r) ?? http.Response('{}', 200)),
+    google: GoogleFalso(),
     cofre: CofreFalso(
       logado
-          ? jsonEncode({'cookie': 'a=b', 'nome': 'Eric Ikeda', 'email': 'eric@exemplo.com'})
+          ? jsonEncode({
+              'cookie': 'a=b',
+              'nome': 'Eric Ikeda',
+              'email': 'eric@exemplo.com',
+              'google': comGoogle,
+            })
           : null,
     ),
   );

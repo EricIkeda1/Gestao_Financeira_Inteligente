@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../config.dart';
 import 'cliente_http.dart';
 import 'erros.dart';
+import 'google.dart';
 
 /// Onde a sessão fica guardada entre uma abertura e outra do app.
 abstract interface class Cofre {
@@ -40,6 +41,7 @@ class Sessao extends ChangeNotifier {
   Sessao({
     http.Client? cliente,
     Cofre? cofre,
+    this.google = const GoogleDoAparelho(),
     this.url = neonAuthUrl,
     this.noNavegador = kIsWeb,
     DateTime Function()? agora,
@@ -49,6 +51,7 @@ class Sessao extends ChangeNotifier {
 
   final http.Client _http;
   final Cofre _cofre;
+  final EntradaGoogle google;
   final String url;
 
   /// No navegador, o cookie fica com ele e o app não consegue ler nem enviar.
@@ -66,6 +69,15 @@ class Sessao extends ChangeNotifier {
 
   String _email = '';
   String get email => _email;
+
+  /// Entrou pelo Google: a pessoa pode nem ter uma senha no app.
+  bool _comGoogle = false;
+  bool get comGoogle => _comGoogle;
+
+  /// Só com o e-mail confirmado o servidor aceita ligar o Google a uma conta que
+  /// já tem senha.
+  bool _emailConfirmado = false;
+  bool get emailConfirmado => _emailConfirmado;
 
   String? _cookie;
   String? _jwt;
@@ -87,6 +99,8 @@ class Sessao extends ChangeNotifier {
         _cookie = dados['cookie'] as String;
         _nome = dados['nome'] as String;
         _email = dados['email'] as String;
+        _comGoogle = dados['google'] == true;
+        _emailConfirmado = dados['confirmado'] == true;
       }
     } catch (_) {
       // Dados ilegíveis (ex.: backup restaurado em outro aparelho).
@@ -109,11 +123,37 @@ class Sessao extends ChangeNotifier {
     'password': senha,
   });
 
-  Future<void> pedirCodigo(String email) async {
-    await _enviar('/email-otp/send-verification-otp', {
-      'email': email.trim(),
-      'type': 'forget-password',
-    });
+  /// Entra ou cria a conta. Falso se a pessoa fechou a escolha da conta.
+  Future<bool> entrarComGoogle({bool manter = true}) async {
+    final token = await google.token();
+    if (token == null) return false;
+    await _autenticar('/sign-in/social', _dadosDoGoogle(token), manter: manter, comGoogle: true);
+    return true;
+  }
+
+  static Map<String, Object> _dadosDoGoogle(String token) => {
+    'provider': 'google',
+    'idToken': {'token': token},
+  };
+
+  Future<void> pedirCodigo(String email) => _pedirCodigo(email, 'forget-password');
+
+  Future<void> _pedirCodigo(String email, String tipo) async {
+    await _enviar('/email-otp/send-verification-otp', {'email': email.trim(), 'type': tipo});
+  }
+
+  Future<void> pedirCodigoDeConfirmacao() => _pedirCodigo(_email, 'email-verification');
+
+  Future<void> confirmarEmail(String codigo) async {
+    final resposta = await _enviar('/email-otp/verify-email', {
+      'email': _email,
+      'otp': codigo.trim(),
+    }, cookie: _cookie);
+    // O servidor pode abrir uma sessão nova ao confirmar.
+    _cookie = lerCookieDeSessao(resposta.headers['set-cookie']) ?? _cookie;
+    _emailConfirmado = true;
+    await _gravar();
+    notifyListeners();
   }
 
   Future<void> trocarSenha(String email, String codigo, String novaSenha) async {
@@ -154,6 +194,19 @@ class Sessao extends ChangeNotifier {
       if (erro.falha == Falha.credenciais) throw const ErroApp(Falha.senhaAtual);
       rethrow;
     }
+  }
+
+  /// O mesmo, para quem entrou pelo Google. Falso se a pessoa desistiu.
+  Future<bool> conferirGoogle() async {
+    final token = await google.token();
+    if (token == null) return false;
+    final corpo = _json(await _enviar('/sign-in/social', _dadosDoGoogle(token)));
+    final usuario = corpo is Map<String, dynamic> ? corpo['user'] : null;
+    final email = usuario is Map<String, dynamic> ? '${usuario['email']}' : '';
+    if (email.toLowerCase() != _email.toLowerCase()) {
+      throw const ErroApp(Falha.googleOutraConta);
+    }
+    return true;
   }
 
   /// Volta ao login sem avisar o servidor: a conta já não existe lá.
@@ -205,9 +258,12 @@ class Sessao extends ChangeNotifier {
     final jwt = resposta.headers['set-auth-jwt'] ?? await _pedirToken(cookie);
     if (geracao != _geracao) throw const ErroApp(Falha.sessaoExpirada);
 
-    final novoCookie = lerCookieDeSessao(resposta.headers['set-cookie']);
-    if (novoCookie != null && novoCookie != _cookie) {
+    final novoCookie = lerCookieDeSessao(resposta.headers['set-cookie']) ?? _cookie;
+    final usuario = corpo is Map<String, dynamic> ? corpo['user'] : null;
+    final confirmado = usuario is Map<String, dynamic> && usuario['emailVerified'] == true;
+    if (novoCookie != _cookie || confirmado != _emailConfirmado) {
       _cookie = novoCookie;
+      _emailConfirmado = confirmado;
       await _gravar();
     }
     _jwt = jwt;
@@ -235,6 +291,7 @@ class Sessao extends ChangeNotifier {
     String caminho,
     Map<String, Object> dados, {
     bool manter = true,
+    bool comGoogle = false,
   }) async {
     final resposta = await _enviar(caminho, dados);
     final cookie = noNavegador
@@ -251,6 +308,8 @@ class Sessao extends ChangeNotifier {
     _jwtExpira = null;
     _cookie = cookie;
     _manter = manter;
+    _comGoogle = comGoogle;
+    _emailConfirmado = usuario['emailVerified'] == true;
     _nome = usuario['name'] as String? ?? '';
     _email = usuario['email'] as String? ?? '';
     await _gravar();
@@ -259,6 +318,7 @@ class Sessao extends ChangeNotifier {
   }
 
   Future<void> _encerrar() async {
+    if (_comGoogle) unawaited(google.sair().catchError((_) {}));
     _geracao++;
     _renovacao = null;
     _cookie = null;
@@ -266,6 +326,8 @@ class Sessao extends ChangeNotifier {
     _jwtExpira = null;
     _nome = '';
     _email = '';
+    _comGoogle = false;
+    _emailConfirmado = false;
     _estado = EstadoSessao.fora;
     try {
       await _cofre.gravar(null);
@@ -275,7 +337,15 @@ class Sessao extends ChangeNotifier {
   }
 
   Future<void> _gravar() => _cofre.gravar(
-    _manter ? jsonEncode({'cookie': _cookie, 'nome': _nome, 'email': _email}) : null,
+    _manter
+        ? jsonEncode({
+            'cookie': _cookie,
+            'nome': _nome,
+            'email': _email,
+            if (_comGoogle) 'google': true,
+            if (_emailConfirmado) 'confirmado': true,
+          })
+        : null,
   );
 
   Future<http.Response> _enviar(String caminho, Map<String, Object> dados, {String? cookie}) async {
@@ -302,6 +372,12 @@ class Sessao extends ChangeNotifier {
       'INVALID_EMAIL' => Falha.emailInvalido,
       'PASSWORD_TOO_SHORT' => Falha.senhaCurta,
       'INVALID_OTP' || 'OTP_EXPIRED' => Falha.codigoInvalido,
+      'OAUTH_LINK_ERROR' || 'EMAIL_NOT_VERIFIED' => Falha.googleNaoLigado,
+      'INVALID_TOKEN' ||
+      'FAILED_TO_GET_USER_INFO' ||
+      'USER_EMAIL_NOT_FOUND' ||
+      'PROVIDER_NOT_FOUND' ||
+      'ID_TOKEN_NOT_SUPPORTED' => Falha.googleIndisponivel,
       'TOO_MANY_ATTEMPTS' => Falha.muitasTentativas,
       _ when status == 401 => Falha.sessaoExpirada,
       _ => Falha.desconhecida,

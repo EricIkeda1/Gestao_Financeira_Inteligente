@@ -54,6 +54,22 @@ String explicarErro(BuildContext context, Object erro) {
       'A senha atual está incorreta.',
       'The current password is wrong.',
     ),
+    Falha.googleIndisponivel => context.t(
+      'Não foi possível entrar com o Google. Confira se há uma conta Google no celular ou use '
+          'e-mail e senha.',
+      'Could not sign in with Google. Check that there is a Google account on the phone or use '
+          'email and password.',
+    ),
+    Falha.googleNaoLigado => context.t(
+      'Este e-mail já tem uma conta com senha. Entre com a senha e toque em Minha conta > '
+          'Confirmar e-mail. Depois disso, o Google também funciona.',
+      'This email already has an account with a password. Sign in with the password and go to My '
+          'account > Confirm email. After that, Google works too.',
+    ),
+    Falha.googleOutraConta => context.t(
+      'Você escolheu outra conta Google. Use a mesma com que entrou no app.',
+      'You picked another Google account. Use the one you signed in with.',
+    ),
     Falha.emailEmUso => context.t(
       'Já existe uma conta com esse e-mail. Entre com ela.',
       'An account with this email already exists. Sign in instead.',

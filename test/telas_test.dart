@@ -14,6 +14,7 @@ import 'package:gestao_financeira_inteligente/telas/importar.dart';
 import 'package:gestao_financeira_inteligente/telas/inicio.dart';
 import 'package:gestao_financeira_inteligente/telas/movimentos.dart';
 import 'package:gestao_financeira_inteligente/widgets/regras_da_senha.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'apoio.dart';
@@ -897,6 +898,91 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Esqueceu a senha?'), findsOneWidget);
+  });
+
+  testWidgets('entra com o Google pelo login', (tester) async {
+    await abrirApp(
+      tester,
+      logado: false,
+      servidor: (r) => http.Response(
+        jsonEncode({
+          'user': {'name': 'Eric Ikeda', 'email': 'eric@exemplo.com', 'emailVerified': true},
+        }),
+        200,
+        headers: {'set-cookie': 'x.session_token=a; Path=/'},
+      ),
+    );
+    await tester.ensureVisible(find.text('Criar agora'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Criar agora'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cadastrar com o Google'), findsOneWidget);
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Continuar com o Google'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar com o Google'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TelaEntrar), findsNothing);
+    expect(find.text('Olá, Eric! 👋'), findsOneWidget);
+  });
+
+  testWidgets('e-mail que já tem senha explica como ligar o Google', (tester) async {
+    await abrirApp(
+      tester,
+      logado: false,
+      servidor: (_) => http.Response(jsonEncode({'code': 'OAUTH_LINK_ERROR'}), 401),
+    );
+    await tester.ensureVisible(find.text('Continuar com o Google'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar com o Google'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('já tem uma conta com senha'), findsOneWidget);
+  });
+
+  testWidgets('quem entrou pelo Google deleta a conta sem senha', (tester) async {
+    final repo = await abrirApp(
+      tester,
+      comGoogle: true,
+      servidor: (_) => http.Response(
+        jsonEncode({
+          'user': {'email': 'eric@exemplo.com'},
+        }),
+        200,
+      ),
+    );
+    await abrirMinhaConta(tester);
+    expect(find.text('Trocar senha'), findsNothing);
+    expect(find.text('Confirmar e-mail'), findsNothing);
+    await tester.ensureVisible(find.text('Deletar conta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deletar conta'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sua senha'), findsNothing);
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deletar para sempre'));
+    await tester.pumpAndSettle();
+    expect(repo.usuarioExcluido, isTrue);
+  });
+
+  testWidgets('confirma o e-mail em Minha conta', (tester) async {
+    await abrirApp(tester);
+    await abrirMinhaConta(tester);
+    await tester.ensureVisible(find.text('Confirmar e-mail'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar e-mail'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enviar código'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Digite o código.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('E-mail confirmado.'), findsOneWidget);
+    expect(find.text('Confirmar e-mail'), findsNothing);
   });
 
   testWidgets('abre os Termos de Uso e a Política de Privacidade', (tester) async {

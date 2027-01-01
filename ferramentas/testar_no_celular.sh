@@ -122,3 +122,14 @@ for destino in $(adb logcat -d -s flutter | sed -n 's/.*EXPORTAR destinos //p' |
   case "$aberta" in *"cmp=$app_certo"*) echo "ok: abriu direto em $destino" ;; *) falhar "não abriu direto em $destino" ;; esac
 done
 esperar_aviso fim
+
+# Login com o Google: a resposta varia, mas o app não pode cair.
+for _ in $(seq 20); do
+  if adb logcat -d -s flutter | grep "GOOGLE "; then break; fi
+  sleep 2
+done
+adb logcat -d -s flutter | grep -q "GOOGLE " || falhar "o login com o Google não respondeu"
+if adb logcat -d -s flutter | grep "GOOGLE " | grep -qiE "NoClassDef|ClassNotFound|MissingPlugin"; then
+  falhar "faltou uma peça do login com o Google"
+fi
+aberto "o login com o Google respondeu"

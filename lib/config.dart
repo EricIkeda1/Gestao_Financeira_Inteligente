@@ -25,6 +25,13 @@ const origemConfiavel = String.fromEnvironment(
   defaultValue: 'https://localhost',
 );
 
+/// Identifica o app no login com o Google. É público; a chave secreta fica só no
+/// Neon. Vazio, o botão do Google não aparece.
+const googleClientId = String.fromEnvironment(
+  'GOOGLE_CLIENT_ID',
+  defaultValue: '605864048016-gts3m5qi8ohqk5isod6au8jsteu2qaum.apps.googleusercontent.com',
+);
+
 /// Para onde vai o "Fale com o suporte". Vazio enquanto não houver um canal.
 const emailSuporte = String.fromEnvironment('EMAIL_SUPORTE');
 

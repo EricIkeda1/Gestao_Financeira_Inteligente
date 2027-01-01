@@ -83,6 +83,9 @@ class _TelaEntrarState extends State<TelaEntrar> {
     });
   }
 
+  Future<void> _entrarComGoogle() =>
+      _esperar(() => context.sessao.entrarComGoogle(manter: _manter));
+
   Future<void> _reenviar() => _esperar(() async {
     await context.sessao.pedirCodigo(_email.text);
     if (mounted) avisar(context, context.t('Enviamos outro código.', 'We sent another code.'));
@@ -243,6 +246,10 @@ class _TelaEntrarState extends State<TelaEntrar> {
     ),
     const SizedBox(height: 8),
     ..._acao(context.t('Entrar', 'Sign in'), Icons.arrow_forward_rounded),
+    if (context.sessao.google.disponivel) ...[
+      _ou(context),
+      _botaoGoogle(context, context.t('Continuar com o Google', 'Continue with Google')),
+    ],
     const SizedBox(height: 14),
     _trocar(
       context.t('Não tem conta?', 'No account?'),
@@ -259,6 +266,10 @@ class _TelaEntrarState extends State<TelaEntrar> {
       context.t('É rápido, fácil e gratuito.', 'Quick, easy and free.'),
       logotipo: 66,
     ),
+    if (context.sessao.google.disponivel) ...[
+      _botaoGoogle(context, context.t('Cadastrar com o Google', 'Sign up with Google')),
+      _ou(context),
+    ],
     TextFormField(
       controller: _nome,
       maxLength: 60,
@@ -411,6 +422,51 @@ class _TelaEntrarState extends State<TelaEntrar> {
       ),
     _BotaoPrincipal(texto: texto, icone: icone, ocupado: _ocupado, aoTocar: _enviar),
   ];
+
+  Widget _ou(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 16),
+    child: Row(
+      children: [
+        const Expanded(child: Divider()),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            context.t('ou', 'or'),
+            style: TextStyle(color: context.cores.textoSuave),
+          ),
+        ),
+        const Expanded(child: Divider()),
+      ],
+    ),
+  );
+
+  Widget _botaoGoogle(BuildContext context, String texto) {
+    final c = context.cores;
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: c.escuro ? c.campo : Colors.white,
+        foregroundColor: c.texto,
+        side: BorderSide(color: c.borda, width: 1.5),
+        shape: const StadiumBorder(),
+        minimumSize: const Size.fromHeight(54),
+      ),
+      onPressed: _ocupado ? null : _entrarComGoogle,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Image.asset('assets/marcas/google.png', width: 22, height: 22, excludeFromSemantics: true),
+          const SizedBox(width: 14),
+          Flexible(
+            child: Text(
+              texto,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _trocar(String pergunta, String acao, _Modo modo) => Wrap(
     alignment: WrapAlignment.center,

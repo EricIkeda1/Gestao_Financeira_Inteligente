@@ -67,12 +67,33 @@ class TelaMinhaConta extends StatelessWidget {
               ),
               _linhaDoPlano(context),
               SecaoOpcoes(context.t('Segurança', 'Security')),
-              ItemOpcao(
-                icone: Icons.lock_outline_rounded,
-                nome: context.t('Trocar senha', 'Change password'),
-                aoTocar: () => _abrir(context, const _FolhaSenha()),
-                ultimo: true,
-              ),
+              if (sessao.google.disponivel && !sessao.comGoogle && !sessao.emailConfirmado)
+                ItemOpcao(
+                  icone: Icons.mark_email_read_outlined,
+                  nome: context.t('Confirmar e-mail', 'Confirm email'),
+                  detalhe: context.t(
+                    'Para entrar também com o Google.',
+                    'So you can also sign in with Google.',
+                  ),
+                  aoTocar: () => _abrir(context, const _FolhaConfirmarEmail()),
+                ),
+              if (sessao.comGoogle)
+                ItemOpcao(
+                  icone: Icons.verified_user_outlined,
+                  nome: context.t('Entrada pelo Google', 'Signed in with Google'),
+                  detalhe: context.t(
+                    'A senha é a da sua conta Google.',
+                    'Your password is the one from your Google account.',
+                  ),
+                  ultimo: true,
+                )
+              else
+                ItemOpcao(
+                  icone: Icons.lock_outline_rounded,
+                  nome: context.t('Trocar senha', 'Change password'),
+                  aoTocar: () => _abrir(context, const _FolhaSenha()),
+                  ultimo: true,
+                ),
               // Quem tem o plano permanente não apaga a conta por aqui. Antes de
               // carregar, ainda não dá para saber.
               if (repositorio.carteira != null &&
@@ -283,6 +304,103 @@ class _FolhaSenhaState extends State<_FolhaSenha> {
   );
 }
 
+/// Manda um código para o e-mail e confere.
+class _FolhaConfirmarEmail extends StatefulWidget {
+  const _FolhaConfirmarEmail();
+
+  @override
+  State<_FolhaConfirmarEmail> createState() => _FolhaConfirmarEmailState();
+}
+
+class _FolhaConfirmarEmailState extends State<_FolhaConfirmarEmail> {
+  final _codigo = TextEditingController();
+  String? _erro;
+  bool _enviado = false;
+  bool _ocupado = false;
+
+  @override
+  void dispose() {
+    _codigo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _seguir() async {
+    if (_enviado && _codigo.text.trim().isEmpty) {
+      setState(() => _erro = context.t('Digite o código.', 'Enter the code.'));
+      return;
+    }
+    setState(() {
+      _erro = null;
+      _ocupado = true;
+    });
+    final sessao = context.sessao;
+    try {
+      if (!_enviado) {
+        await sessao.pedirCodigoDeConfirmacao();
+        if (mounted) setState(() => _enviado = true);
+        return;
+      }
+      await sessao.confirmarEmail(_codigo.text);
+      if (!mounted) return;
+      avisar(
+        context,
+        context.t(
+          'E-mail confirmado. Agora você também pode entrar com o Google.',
+          'Email confirmed. You can now sign in with Google too.',
+        ),
+      );
+      Navigator.pop(context);
+    } catch (erro) {
+      if (mounted) setState(() => _erro = explicarErro(context, erro));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final email = context.sessao.email;
+    return FolhaFormulario(
+      titulo: context.t('Confirmar e-mail', 'Confirm email'),
+      filhos: [
+        Text(
+          _enviado
+              ? context.t(
+                  'Enviamos um código para $email. Veja também a caixa de spam.',
+                  'We sent a code to $email. Check your spam folder too.',
+                )
+              : context.t(
+                  'Vamos enviar um código para $email.',
+                  'We will send a code to $email.',
+                ),
+          style: const TextStyle(height: 1.45),
+        ),
+        const SizedBox(height: 16),
+        if (_enviado) ...[
+          TextField(
+            controller: _codigo,
+            keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            onSubmitted: (_) => _seguir(),
+            decoration: InputDecoration(labelText: context.t('Código', 'Code'), errorText: _erro),
+          ),
+          const SizedBox(height: 16),
+        ] else if (_erro case final erro?) ...[
+          Text(erro, style: TextStyle(color: context.cores.erro)),
+          const SizedBox(height: 12),
+        ],
+        BotaoSalvar(
+          texto: _enviado
+              ? context.t('Confirmar', 'Confirm')
+              : context.t('Enviar código', 'Send code'),
+          ocupado: _ocupado,
+          aoTocar: _seguir,
+        ),
+      ],
+    );
+  }
+}
+
 class _FolhaDeletar extends StatefulWidget {
   const _FolhaDeletar();
 
@@ -303,7 +421,8 @@ class _FolhaDeletarState extends State<_FolhaDeletar> {
   }
 
   Future<void> _deletar() async {
-    if (_senha.text.isEmpty) {
+    final comGoogle = context.sessao.comGoogle;
+    if (!comGoogle && _senha.text.isEmpty) {
       setState(() => _erro = context.t('Digite sua senha.', 'Enter your password.'));
       return;
     }
@@ -317,7 +436,12 @@ class _FolhaDeletarState extends State<_FolhaDeletar> {
     final avisos = ScaffoldMessenger.of(context);
     final sucesso = context.t('Conta deletada.', 'Account deleted.');
     try {
-      await sessao.conferirSenha(_senha.text);
+      if (!comGoogle) {
+        await sessao.conferirSenha(_senha.text);
+      } else if (!await sessao.conferirGoogle()) {
+        if (mounted) setState(() => _ocupado = false);
+        return;
+      }
       await repositorio.excluirUsuario();
       await sessao.esquecer();
       avisos.showSnackBar(SnackBar(content: Text(sucesso)));
@@ -361,17 +485,31 @@ class _FolhaDeletarState extends State<_FolhaDeletar> {
           ),
         ],
         const SizedBox(height: 16),
-        TextField(
-          controller: _senha,
-          obscureText: true,
-          maxLength: 128,
-          autofillHints: const [AutofillHints.password],
-          decoration: InputDecoration(
-            labelText: context.t('Sua senha', 'Your password'),
-            counterText: '',
-            errorText: _erro,
+        if (context.sessao.comGoogle) ...[
+          Text(
+            context.t(
+              'Para confirmar que é você, vamos pedir para escolher a sua conta Google.',
+              'To confirm it is you, we will ask you to choose your Google account.',
+            ),
+            style: const TextStyle(height: 1.45),
           ),
-        ),
+          if (_erro case final erro?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(erro, style: TextStyle(color: c.erro)),
+            ),
+        ] else
+          TextField(
+            controller: _senha,
+            obscureText: true,
+            maxLength: 128,
+            autofillHints: const [AutofillHints.password],
+            decoration: InputDecoration(
+              labelText: context.t('Sua senha', 'Your password'),
+              counterText: '',
+              errorText: _erro,
+            ),
+          ),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,

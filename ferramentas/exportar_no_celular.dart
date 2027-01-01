@@ -1,6 +1,7 @@
 // Um app só de teste: gera os dois arquivos e pede para salvar e enviar, como a
 // tela Exportar dados. `testar_no_celular.sh` toca nos botões e confere.
 import 'package:flutter/widgets.dart';
+import 'package:gestao_financeira_inteligente/dados/google.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/exportacao/dados.dart';
 import 'package:gestao_financeira_inteligente/exportacao/entrega.dart';
@@ -46,4 +47,11 @@ Future<void> main() async {
     debugPrint('EXPORTAR direto ${destino.name}');
   }
   debugPrint('EXPORTAR fim');
+  // Sem conta Google no celular virtual: só não pode faltar nenhuma peça.
+  try {
+    final token = await const GoogleDoAparelho().token().timeout(const Duration(seconds: 25));
+    debugPrint('GOOGLE ${token == null ? 'fechado' : 'token'}');
+  } catch (erro) {
+    debugPrint('GOOGLE $erro');
+  }
 }

@@ -15,6 +15,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_secure_storage: ^10.3.0
+  google_sign_in: ^7.2.0
   http: ^1.5.0
   intl: ^0.20.2
   material_ui: ^1.14.0
@@ -29,6 +30,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/marcas/google.png
   fonts:
     - family: Inter
       fonts:

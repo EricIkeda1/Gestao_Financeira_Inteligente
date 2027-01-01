@@ -65,6 +65,81 @@ void main() {
       expect(pedidos.last.headers['Cookie'], _cookie);
     });
 
+    test('entra com o Google, lembra disso e confere a mesma conta', () async {
+      final cofre = CofreFalso();
+      final google = GoogleFalso();
+      final pedidos = <http.Request>[];
+      var email = 'e@gmail.com';
+      var erro = '';
+      final sessao = Sessao(
+        cofre: cofre,
+        google: google,
+        cliente: MockClient((r) async {
+          pedidos.add(r);
+          if (erro.isNotEmpty) return _json({'code': erro}, 401);
+          return _json(
+            {
+              'redirect': false,
+              'user': {'name': 'Eric', 'email': email, 'emailVerified': true},
+            },
+            200,
+            {'set-cookie': '$_cookie; Path=/'},
+          );
+        }),
+      );
+      await sessao.iniciar();
+      google.resposta = null;
+      expect(await sessao.entrarComGoogle(), isFalse);
+      expect(pedidos, isEmpty);
+
+      google.resposta = 'abc';
+      erro = 'OAUTH_LINK_ERROR';
+      await expectLater(sessao.entrarComGoogle(), _falha(Falha.googleNaoLigado));
+      erro = 'INVALID_TOKEN';
+      await expectLater(sessao.entrarComGoogle(), _falha(Falha.googleIndisponivel));
+      expect(sessao.estado, EstadoSessao.fora);
+
+      erro = '';
+      expect(await sessao.entrarComGoogle(), isTrue);
+      expect(pedidos.last.url.path, endsWith('/sign-in/social'));
+      expect(jsonDecode(pedidos.last.body), {
+        'provider': 'google',
+        'idToken': {'token': 'abc'},
+      });
+      expect((sessao.comGoogle, sessao.emailConfirmado), (true, true));
+      expect(jsonDecode(cofre.valor!), containsPair('google', true));
+
+      expect(await sessao.conferirGoogle(), isTrue);
+      email = 'outra@gmail.com';
+      await expectLater(sessao.conferirGoogle(), _falha(Falha.googleOutraConta));
+
+      await sessao.sair();
+      expect((google.saidas, sessao.comGoogle, cofre.valor), (1, false, null));
+    });
+
+    test('confirma o e-mail com o código e troca a sessão', () async {
+      final cofre = CofreFalso(jsonEncode({'cookie': _cookie, 'nome': 'E', 'email': 'e@e.co'}));
+      final pedidos = <http.Request>[];
+      final sessao = Sessao(
+        cofre: cofre,
+        cliente: MockClient((r) async {
+          pedidos.add(r);
+          return _json({'status': true}, 200, {
+            if (r.url.path.endsWith('/verify-email'))
+              'set-cookie': '__Secure-neon-auth.session_token=novo; Path=/',
+          });
+        }),
+      );
+      await sessao.iniciar();
+      expect(sessao.emailConfirmado, isFalse);
+      await sessao.pedirCodigoDeConfirmacao();
+      expect(jsonDecode(pedidos.last.body), {'email': 'e@e.co', 'type': 'email-verification'});
+      await sessao.confirmarEmail(' 123456 ');
+      expect(jsonDecode(pedidos.last.body), {'email': 'e@e.co', 'otp': '123456'});
+      expect(sessao.emailConfirmado, isTrue);
+      expect(cofre.valor, contains('session_token=novo'));
+    });
+
     test('sem "manter conectado", nada fica salvo no aparelho', () async {
       final cofre = CofreFalso();
       final pedidos = <http.Request>[];

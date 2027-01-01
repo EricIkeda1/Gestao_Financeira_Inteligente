@@ -119,6 +119,16 @@ List<(String, String)> _privacidade(BuildContext context) => [
     ),
   ),
   (
+    context.t('Se você entra com o Google', 'If you sign in with Google'),
+    context.t(
+      'Recebemos do Google só o seu nome, e-mail e foto do perfil, para criar e abrir a sua conta. '
+          'Não temos acesso aos seus e-mails, contatos ou arquivos, nem à sua senha do Google.',
+      'We only receive your name, email and profile photo from Google, to create and open your '
+          'account. We have no access to your emails, contacts or files, or to your Google '
+          'password.',
+    ),
+  ),
+  (
     context.t('Para que usamos', 'What we use it for'),
     context.t(
       'Só para o app funcionar: entrar na conta, mostrar seus lançamentos e relatórios e liberar o '
