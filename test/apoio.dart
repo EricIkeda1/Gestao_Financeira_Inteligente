@@ -32,9 +32,13 @@ class CofreFalso implements Cofre {
   Future<void> gravar(String? novo) async => valor = novo;
 }
 
-/// O navegador e a volta para o app, sem abrir nada.
+/// A janela e a aba do Google, sem abrir nada.
 class GoogleFalso implements EntradaGoogle {
-  /// O que o navegador manda ao abrir o app de volta.
+  /// Nulo quando a pessoa fecha a janela.
+  String? comprovante = 'comprovante';
+  bool semJanela = false;
+
+  /// O que a aba manda ao chamar o app de volta.
   Uri? volta;
   final abertos = <Uri>[];
 
@@ -42,7 +46,11 @@ class GoogleFalso implements EntradaGoogle {
   bool get disponivel => true;
 
   @override
-  Future<bool> abrir(Uri endereco) async {
+  Future<String?> escolherConta() async =>
+      semJanela ? throw const ErroApp(Falha.googleIndisponivel, 'janela x') : comprovante;
+
+  @override
+  Future<bool> abrirAba(Uri endereco) async {
     abertos.add(endereco);
     return true;
   }

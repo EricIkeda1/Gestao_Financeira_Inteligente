@@ -74,7 +74,11 @@ class Sessao extends ChangeNotifier {
   bool _comGoogle = false;
   bool get comGoogle => _comGoogle;
 
-  /// Liga a volta do navegador ao pedido feito neste aparelho.
+  /// Por que a janela do Android não serviu. Aparece em Minha conta, para o suporte.
+  String _motivoDaAba = '';
+  String get motivoDaAba => _motivoDaAba;
+
+  /// Liga a volta da aba ao pedido feito neste aparelho.
   String? _desafio;
   bool get esperandoGoogle => _desafio != null;
 
@@ -103,6 +107,7 @@ class Sessao extends ChangeNotifier {
         if (dados['desafio'] case final String desafio) {
           _desafio = desafio;
           _manter = dados['manter'] == true;
+          _motivoDaAba = dados['motivo'] as String? ?? '';
           _estado = EstadoSessao.fora;
           notifyListeners();
           return;
@@ -111,6 +116,7 @@ class Sessao extends ChangeNotifier {
         _nome = dados['nome'] as String;
         _email = dados['email'] as String;
         _comGoogle = dados['google'] == true;
+        _motivoDaAba = dados['motivo'] as String? ?? '';
         _emailConfirmado = dados['confirmado'] == true;
       }
     } catch (_) {
@@ -134,17 +140,53 @@ class Sessao extends ChangeNotifier {
     'password': senha,
   });
 
-  /// Abre o navegador para a pessoa escolher a conta Google. O login termina em
-  /// [terminarGoogle], quando o navegador abre o app de novo.
+  /// A pessoa escolhe a conta na janela do Android e já entra. Se o servidor não
+  /// aceitar esse caminho, abre uma aba, e o login termina em [terminarGoogle].
   Future<void> comecarGoogle({bool manter = true}) async {
     // Uma volta antiga que ninguém leu não pode valer para este pedido.
     await google.retorno();
-    final resposta = await _enviar('/sign-in/social', {
-      'provider': 'google',
-      'callbackURL': retornoDoGoogle,
-      'errorCallbackURL': retornoDoGoogle,
-      'disableRedirect': true,
-    });
+    _motivoDaAba = '';
+    http.Response? resposta;
+    String? email;
+    try {
+      final comprovante = await google.escolherConta();
+      if (comprovante == null) return;
+      email = emailDoComprovante(comprovante);
+      resposta = await _pedirGoogle({
+        'idToken': {'token': comprovante},
+      });
+      if (lerCookieDeSessao(resposta.headers['set-cookie']) != null) {
+        await _abrirSessao(resposta, manter: manter, comGoogle: true);
+        return;
+      }
+      _motivoDaAba = 'sem sessão';
+    } on ErroApp catch (erro) {
+      // Estes a aba também não resolve.
+      if (const {
+        Falha.semConexao,
+        Falha.googleNaoLigado,
+        Falha.muitasTentativas,
+      }.contains(erro.falha)) {
+        rethrow;
+      }
+      resposta = null;
+      _motivoDaAba = erro.detalhe;
+    }
+    if (lerDesafio(resposta?.headers['set-cookie']) == null) {
+      resposta = await _pedirGoogle({'loginHint': ?email});
+    }
+    await _abrirAba(resposta!, manter: manter);
+  }
+
+  Future<http.Response> _pedirGoogle(Map<String, Object> dados) => _enviar('/sign-in/social', {
+    'provider': 'google',
+    'callbackURL': retornoDoGoogle,
+    'errorCallbackURL': retornoDoGoogle,
+    'disableRedirect': true,
+    ...dados,
+  });
+
+  Future<void> _abrirAba(http.Response resposta, {required bool manter}) async {
     final corpo = _json(resposta);
     final endereco = corpo is Map<String, dynamic> ? corpo['url'] : null;
     final desafio = lerDesafio(resposta.headers['set-cookie']);
@@ -153,14 +195,16 @@ class Sessao extends ChangeNotifier {
     }
     _desafio = desafio;
     _manter = manter;
-    // O Android pode fechar o app enquanto a pessoa está no navegador.
-    await _cofre.gravar(jsonEncode({'desafio': desafio, 'manter': manter}));
-    if (!await google.abrir(Uri.parse(endereco))) {
+    // O Android pode fechar o app enquanto a pessoa está na aba.
+    await _cofre.gravar(
+      jsonEncode({'desafio': desafio, 'manter': manter, 'motivo': _motivoDaAba}),
+    );
+    if (!await google.abrirAba(Uri.parse(endereco))) {
       throw const ErroApp(Falha.googleIndisponivel, 'navegador');
     }
   }
 
-  /// Falso se o navegador ainda não voltou, ou se a pessoa desistiu.
+  /// Falso se a aba ainda não voltou, ou se a pessoa desistiu.
   Future<bool> terminarGoogle() async {
     final desafio = _desafio;
     if (desafio == null) return false;
@@ -401,6 +445,7 @@ class Sessao extends ChangeNotifier {
             'nome': _nome,
             'email': _email,
             if (_comGoogle) 'google': true,
+            if (_comGoogle && _motivoDaAba.isNotEmpty) 'motivo': _motivoDaAba,
             if (_emailConfirmado) 'confirmado': true,
           })
         : null,
@@ -433,7 +478,11 @@ class Sessao extends ChangeNotifier {
       'INVALID_EMAIL' => Falha.emailInvalido,
       'PASSWORD_TOO_SHORT' => Falha.senhaCurta,
       'INVALID_OTP' || 'OTP_EXPIRED' => Falha.codigoInvalido,
-      'PROVIDER_NOT_FOUND' || 'INVALID_CALLBACK_URL' => Falha.googleIndisponivel,
+      'OAUTH_LINK_ERROR' || 'EMAIL_NOT_VERIFIED' => Falha.googleNaoLigado,
+      'INVALID_TOKEN' ||
+      'ID_TOKEN_NOT_SUPPORTED' ||
+      'PROVIDER_NOT_FOUND' ||
+      'INVALID_CALLBACK_URL' => Falha.googleIndisponivel,
       'TOO_MANY_ATTEMPTS' => Falha.muitasTentativas,
       _ when status == 401 => Falha.sessaoExpirada,
       _ => Falha.desconhecida,
@@ -466,10 +515,23 @@ String? lerDesafio(String? cabecalho) {
   return achados.isEmpty ? null : achados.join('; ');
 }
 
+/// A conta escolhida, para a aba não perguntar de novo.
+@visibleForTesting
+String? emailDoComprovante(String comprovante) {
+  try {
+    return _cargaDoJwt(comprovante)['email'] as String?;
+  } catch (_) {
+    return null;
+  }
+}
+
+Map<String, dynamic> _cargaDoJwt(String jwt) =>
+    jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(jwt.split('.')[1]))))
+        as Map<String, dynamic>;
+
 @visibleForTesting
 DateTime validadeDoJwt(String jwt) {
-  final carga = utf8.decode(base64Url.decode(base64Url.normalize(jwt.split('.')[1])));
-  final exp = (jsonDecode(carga) as Map<String, dynamic>)['exp'] as int;
+  final exp = _cargaDoJwt(jwt)['exp'] as int;
   return DateTime.fromMillisecondsSinceEpoch(exp * 1000);
 }
 

@@ -81,10 +81,13 @@ class TelaMinhaConta extends StatelessWidget {
                 ItemOpcao(
                   icone: Icons.verified_user_outlined,
                   nome: context.t('Entrada pelo Google', 'Signed in with Google'),
-                  detalhe: context.t(
-                    'A senha é a da sua conta Google.',
-                    'Your password is the one from your Google account.',
-                  ),
+                  detalhe: [
+                    context.t(
+                      'A senha é a da sua conta Google.',
+                      'Your password is the one from your Google account.',
+                    ),
+                    if (sessao.motivoDaAba.isNotEmpty) '(${sessao.motivoDaAba})',
+                  ].join('\n'),
                   ultimo: true,
                 )
               else

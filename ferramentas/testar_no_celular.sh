@@ -144,3 +144,11 @@ for destino in $(adb logcat -d -s flutter | sed -n 's/.*EXPORTAR destinos //p' |
   case "$aberta" in *"cmp=$app_certo"*) echo "ok: abriu direto em $destino" ;; *) falhar "não abriu direto em $destino" ;; esac
 done
 esperar_aviso fim
+
+# A janela do Google: sem conta no celular virtual, só confere se nada falta.
+for _ in $(seq 30); do
+  if adb logcat -d -s flutter | grep "JANELA "; then break; fi
+  sleep 1
+done
+adb logcat -d -s flutter | grep -qE "JANELA (fechada|ErroApp|Timeout)" || falhar "a janela do Google não respondeu"
+aberto "a janela do Google respondeu"

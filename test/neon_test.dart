@@ -105,7 +105,80 @@ void main() {
         );
       });
 
-      test('abre o navegador e termina o login quando ele volta', () async {
+      test('a janela do Android entra direto, e fechar não faz nada', () async {
+        final sessao = Sessao(
+          url: 'https://auth',
+          cofre: cofre,
+          google: google,
+          cliente: MockClient((r) async {
+            pedidos.add(r);
+            return _json(
+              {
+                'redirect': false,
+                'user': {'name': 'Eric', 'email': 'e@gmail.com', 'emailVerified': true},
+              },
+              200,
+              {'set-cookie': '$_cookie; Path=/'},
+            );
+          }),
+        );
+        google.comprovante = null;
+        await sessao.comecarGoogle();
+        expect(pedidos, isEmpty);
+        google.comprovante = 'abc';
+        await sessao.comecarGoogle();
+        expect(
+          jsonDecode(pedidos.single.body),
+          containsPair('idToken', {'token': 'abc'}),
+        );
+        expect(google.abertos, isEmpty);
+        expect((sessao.estado, sessao.comGoogle), (EstadoSessao.dentro, true));
+        expect(sessao.motivoDaAba, isEmpty);
+      });
+
+      test('sem a janela, pede a aba e lembra o motivo', () async {
+        final sessao = criar();
+        google.semJanela = true;
+        await sessao.comecarGoogle();
+        expect(jsonDecode(pedidos.single.body), isNot(contains('idToken')));
+        expect((google.abertos.length, sessao.motivoDaAba), (1, 'janela x'));
+        google.volta = volta('neon_auth_session_verifier=abc');
+        expect(await sessao.terminarGoogle(), isTrue);
+        expect(jsonDecode(cofre.valor!), containsPair('motivo', 'janela x'));
+      });
+
+      test('se o servidor recusa a janela, tenta a aba com a mesma conta', () async {
+        final google = GoogleFalso()
+          ..comprovante = 'a.${base64Url.encode(utf8.encode('{"email":"e@gmail.com"}'))}.c';
+        final corpos = <Map<String, dynamic>>[];
+        var codigo = 'ALGUM_ERRO';
+        final sessao = Sessao(
+          url: 'https://auth',
+          cofre: cofre,
+          google: google,
+          cliente: MockClient((r) async {
+            final corpo = jsonDecode(r.body) as Map<String, dynamic>;
+            corpos.add(corpo);
+            return corpo.containsKey('idToken')
+                ? _json({'code': codigo}, 400)
+                : _json(
+                    {'url': 'https://accounts.google.com/x'},
+                    200,
+                    {'set-cookie': '$desafio; Path=/'},
+                  );
+          }),
+        );
+        await sessao.comecarGoogle();
+        expect(corpos.last, containsPair('loginHint', 'e@gmail.com'));
+        expect(sessao.motivoDaAba, '/sign-in/social 400 ALGUM_ERRO');
+        expect(google.abertos, hasLength(1));
+
+        codigo = 'OAUTH_LINK_ERROR';
+        await expectLater(sessao.comecarGoogle(), _falha(Falha.googleNaoLigado));
+        expect(google.abertos, hasLength(1));
+      });
+
+      test('abre a aba e termina o login quando ela volta', () async {
         var sessao = criar();
         await sessao.iniciar();
         google.volta = volta('neon_auth_session_verifier=falso');

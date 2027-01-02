@@ -25,7 +25,14 @@ const origemConfiavel = String.fromEnvironment(
   defaultValue: 'https://localhost',
 );
 
-/// Para onde o navegador volta depois do login com o Google. O Android abre o app
+/// Identifica o app no login com o Google. É público; a chave secreta fica só no
+/// Neon.
+const googleClientId = String.fromEnvironment(
+  'GOOGLE_CLIENT_ID',
+  defaultValue: '605864048016-gts3m5qi8ohqk5isod6au8jsteu2qaum.apps.googleusercontent.com',
+);
+
+/// Para onde a aba volta depois do login com o Google. O Android abre o app
 /// direto neste endereço; se não abrir, a página tem um botão. Precisa estar nos
 /// domínios confiáveis do Neon Auth e no AndroidManifest.xml.
 const retornoDoGoogle = 'https://gestaofinanceirainteligente.vercel.app/entrar';

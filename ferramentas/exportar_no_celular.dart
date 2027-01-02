@@ -59,4 +59,11 @@ Future<void> main() async {
     debugPrint('EXPORTAR direto ${destino.name}');
   }
   debugPrint('EXPORTAR fim');
+  // Sem conta Google no celular virtual: só não pode faltar nenhuma peça da janela.
+  try {
+    await const GoogleDoAparelho().escolherConta().timeout(const Duration(seconds: 25));
+    debugPrint('JANELA fechada');
+  } catch (erro) {
+    debugPrint('JANELA $erro');
+  }
 }

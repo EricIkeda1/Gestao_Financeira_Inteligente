@@ -95,7 +95,7 @@ class _TelaEntrarState extends State<TelaEntrar> {
   Future<void> _entrarComGoogle() =>
       _esperar(() => context.sessao.comecarGoogle(manter: _manter));
 
-  /// O navegador abriu o app de volta: termina o login.
+  /// A aba do Google chamou o app de volta: termina o login.
   Future<void> _voltouDoGoogle() async {
     if (!mounted || _ocupado || !context.sessao.esperandoGoogle) return;
     await _esperar(context.sessao.terminarGoogle);
