@@ -122,8 +122,9 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
     }
   }
 
-  /// Busca de novo a carteira e o plano. Sem internet, fica o que já estava.
-  void _sincronizar() => _repositorio?.recarregar().catchError((_) {});
+  /// Busca de novo a carteira e o plano, se já faz um tempo. Sem internet, fica o que
+  /// já estava.
+  void _sincronizar() => _repositorio?.conferir().catchError((_) {});
 
   /// Ao voltar para o app, busca o que mudou fora dele, como o plano ou o que
   /// outras pessoas lançaram na carteira.

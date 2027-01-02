@@ -136,6 +136,9 @@ abstract class Repositorio extends ChangeNotifier {
 
   /// Relê carteiras, categorias e assinatura, e atualiza as telas.
   Future<void> recarregar();
+
+  /// Relê só se já passou um tempo desde a última vez.
+  Future<void> conferir() => recarregar();
   Future<void> usarCarteira(String id);
   Future<void> criarCarteira(String nome, String icone);
   Future<void> editarCarteira(String id, String nome, String icone);
@@ -199,6 +202,7 @@ class RepositorioNeon extends Repositorio {
     this.aoGuardar,
     this.paciencia = const Duration(seconds: 10),
     this.intervalo = const Duration(seconds: 20),
+    this.validade = const Duration(minutes: 15),
   }) : _http = cliente ?? http.Client() {
     _sessao.addListener(_aoMudarSessao);
   }
@@ -223,6 +227,10 @@ class RepositorioNeon extends Repositorio {
 
   /// De quanto em quanto tempo conferir se a internet voltou.
   final Duration intervalo;
+
+  /// Por quanto tempo a cópia do aparelho basta, sem consultar o banco. Cada consulta
+  /// deixa o banco ligado por alguns minutos, e as horas dele são contadas.
+  final Duration validade;
 
   List<Categoria> _categorias = const [];
   List<Carteira> _carteiras = const [];
@@ -310,6 +318,13 @@ class RepositorioNeon extends Repositorio {
     if (proxima != null && proxima.compareTo(dataIso(DateTime.now())) <= 0) {
       await _lancarAutomaticas();
     }
+    // Com a cópia pronta, é ela que as telas mostram: espera ficar em dia.
+    final copia = _copiar();
+    if (_pronta == null) {
+      copia.ignore();
+    } else {
+      await copia;
+    }
   }
 
   void _mostrar(Map<String, dynamic> corpo) {
@@ -344,16 +359,34 @@ class RepositorioNeon extends Repositorio {
 
   @override
   Future<void> recarregar() async {
-    if (_semInternet) return sincronizar();
-    await _abrir(_carteiraId ?? carteiraSalva?.call());
-    _preparo = Future.value();
-    notifyListeners();
+    if (_carteiraId == null) {
+      await _pronto();
+      notifyListeners();
+    } else if (guarda == null) {
+      await _abrirNoServidor(_carteiraId);
+      _preparo = Future.value();
+      notifyListeners();
+    } else {
+      // A que está em curso pode ter começado antes do que a pessoa quer ver.
+      await _sincronia?.onError((_, _) {});
+      await sincronizar();
+    }
   }
+
+  @override
+  Future<void> conferir() =>
+      _pronta == null || _velha || _semInternet || _fila.isNotEmpty ? recarregar() : Future.value();
 
   @override
   Future<void> usarCarteira(String id) async {
     if (id == _carteiraId) return;
-    await _abrir(id);
+    if (await _abrirCopia(id)) {
+      if (_velha) sincronizar().ignore();
+    } else {
+      // Sem cópia desta carteira, só dá para abrir se a internet tiver voltado.
+      if (_semInternet) await sincronizar();
+      await _abrirNoServidor(id);
+    }
     _preparo = Future.value();
     notifyListeners();
   }
@@ -474,7 +507,7 @@ class RepositorioNeon extends Repositorio {
     });
     _categorias = [for (final l in linhas) Categoria.deJson(l)];
     _copia?.abertura['categorias'] = linhas;
-    _copiar().ignore();
+    await _acompanhar();
   }
 
   @override
@@ -637,8 +670,9 @@ class RepositorioNeon extends Repositorio {
 
   @override
   Future<void> desfazerImportacao(String id) async {
-    await _excluir('/importacoes', id);
-    _copiar().ignore();
+    await _chamar('DELETE', '/importacoes', consulta: {'id': 'eq.$id'});
+    await _acompanhar();
+    notifyListeners();
   }
 
   @override
@@ -920,83 +954,96 @@ class RepositorioNeon extends Repositorio {
   String get _nomeDaFila => 'fila_$_pessoa';
   String _nomeDaCopia(String carteira) => 'copia_${_pessoa}_$carteira';
 
-  /// Primeira abertura: o que ficou na fila vai antes de ler qualquer coisa.
+  /// A cópia da carteira aberta, se já chegou inteira.
+  Copia? get _pronta {
+    final copia = _copia;
+    return copia != null && copia.completa && copia.carteiraId == _carteiraId ? copia : null;
+  }
+
+  /// Hora de consultar o banco. A virada do dia conta, porque as operações
+  /// automáticas entram nela.
+  bool get _velha {
+    final conferida = _pronta?.conferidaEm;
+    final agora = DateTime.now();
+    return conferida == null ||
+        agora.difference(conferida).abs() >= validade ||
+        dataIso(agora) != dataIso(conferida);
+  }
+
+  /// Com uma cópia no aparelho, as telas aparecem na hora, e o banco só é consultado
+  /// se ela estiver velha ou se houver algo para enviar.
   Future<void> _comecar() async {
     final salva = carteiraSalva?.call();
     if (guarda != null) {
       await _lerFila();
-      if (salva != null) _copia = await _lerCopia(salva);
+      if (await _abrirCopia(salva)) {
+        if (_velha || _fila.isNotEmpty) sincronizar().ignore();
+        return;
+      }
       try {
-        await _comPaciencia(_enviarFila);
+        await _enviarFila();
       } on ErroApp catch (erro) {
         if (erro.falha == Falha.sessaoExpirada) rethrow;
         _agendar();
-        // As telas precisam mostrar o que ainda não foi enviado.
-        if (await _abrirCopia(salva)) return;
       }
     }
-    await _abrir(salva);
+    await _abrirNoServidor(salva);
   }
 
-  Future<void> _abrir(String? id) async {
-    if (_semInternet) {
-      if (await _abrirCopia(id)) return;
-      // Sem cópia desta carteira, só dá para abrir se a internet tiver voltado.
-      await sincronizar();
-    }
-    try {
-      await _comPaciencia(() => _abrirNoServidor(id));
-    } on ErroApp catch (erro) {
-      if (erro.falha != Falha.semConexao || !await _abrirCopia(id)) rethrow;
-    }
-  }
-
-  /// Passa a usar o aparelho. Falso se esta carteira ainda não tem cópia.
+  /// Falso se esta carteira ainda não tem cópia.
   Future<bool> _abrirCopia(String? id) async {
     if (guarda == null || id == null) return false;
-    final copia = _copia?.carteiraId == id ? _copia : await _lerCopia(id);
+    final atual = _copia;
+    final copia = atual?.carteiraId == id ? atual : await _lerCopia(id);
     if (copia == null || !copia.completa) return false;
-    final mudou = !_semInternet;
+    if (atual != null) {
+      // São da pessoa, e não da carteira: vale o que foi lido por último.
+      for (final campo in ['carteiras', 'planos', 'assinatura']) {
+        copia.abertura[campo] = atual.abertura[campo];
+      }
+      _gravarCopia(copia).ignore();
+    }
     _copia = copia;
     _vista = null;
-    _semInternet = true;
     _pedidoAplicado = ++_ultimoPedido;
     _mostrar(copia.abertura);
     // O plano pode ter acabado depois que a cópia foi feita.
     if (_assinatura?.validaAte.isBefore(DateTime.now()) ?? false) _assinatura = null;
+    return true;
+  }
+
+  /// Passa a guardar na fila. Falso se não há uma cópia para mostrar.
+  bool _ficarSemInternet() {
+    if (_pronta == null) return false;
+    final mudou = !_semInternet;
+    _semInternet = true;
     _agendar();
     if (mudou) notifyListeners();
     return true;
   }
-
-  /// Com uma cópia pronta, não vale esperar muito por uma conexão ruim.
-  Future<T> _comPaciencia<T>(Future<T> Function() acao) => _copia?.completa ?? false
-      ? acao().timeout(
-          paciencia,
-          onTimeout: () => throw const ErroApp(Falha.semConexao, 'demorou'),
-        )
-      : acao();
 
   Future<T> _ler<T>(
     Future<T> Function() noBanco,
     T Function(List<Movimento> lista) noAparelho,
   ) async {
     await _pronto();
-    if (!_semInternet) {
-      try {
-        return await _comPaciencia(noBanco);
-      } on ErroApp catch (erro) {
-        if (erro.falha != Falha.semConexao || !await _abrirCopia(_carteiraId)) rethrow;
-      }
-    }
-    return noAparelho(_vista ??= _copia!.comFila(_fila));
+    final copia = _pronta;
+    return copia == null ? noBanco() : noAparelho(_vista ??= copia.comFila(_fila));
   }
 
   /// Manda a mudança para o banco ou, sem internet, para a fila.
   Future<void> _registrar(Envio envio) async {
     if (!_semInternet) {
       try {
-        final erro = (await _comPaciencia(() => _enviar([envio]))).single;
+        final pedido = _enviar([envio]);
+        // Com a cópia pronta, não vale esperar muito por uma conexão ruim.
+        final erro = (await (_pronta == null
+                ? pedido
+                : pedido.timeout(
+                    paciencia,
+                    onTimeout: () => throw const ErroApp(Falha.semConexao, 'demorou'),
+                  )))
+            .single;
         if (erro.isNotEmpty) throw erroDoEnvio(erro);
         await _aplicarNaCopia([envio]);
         notifyListeners();
@@ -1004,7 +1051,7 @@ class RepositorioNeon extends Repositorio {
       } on ErroApp catch (erro) {
         // Talvez tenha chegado e só a resposta se perdeu. O id é o mesmo, então
         // enviar de novo não duplica.
-        if (erro.falha != Falha.semConexao || !await _abrirCopia(_carteiraId)) rethrow;
+        if (erro.falha != Falha.semConexao || !_ficarSemInternet()) rethrow;
       }
     }
     final antes = _fila;
@@ -1074,16 +1121,21 @@ class RepositorioNeon extends Repositorio {
     _relogio?.cancel();
     final usuario = _usuario;
     try {
+      String? pedida;
       do {
         await _enviarFila();
-        if (_semInternet) await _abrirNoServidor(_carteiraId);
-        // Algo pode ter sido lançado enquanto a carteira abria.
-      } while (_fila.isNotEmpty);
+        pedida = _carteiraId;
+        await _abrirNoServidor(pedida);
+        // A pessoa pode ter lançado algo ou trocado de carteira enquanto esta abria.
+      } while (_fila.isNotEmpty || pedida != _carteiraId);
       _semInternet = false;
       _preparo = Future.value();
       notifyListeners();
-    } catch (_) {
-      if (usuario == _usuario) _agendar();
+    } catch (erro) {
+      if (usuario == _usuario) {
+        if (erro is ErroApp && erro.falha == Falha.semConexao) _ficarSemInternet();
+        _agendar();
+      }
       rethrow;
     }
   }
@@ -1111,6 +1163,7 @@ class RepositorioNeon extends Repositorio {
     _fila = juntarNaFila(_fila, envio.com(acao: envio.sumiu ? Acao.criar : null));
     _vista = null;
     await _gravarFila();
+    _agendar();
     notifyListeners();
     await sincronizar();
   }
@@ -1178,7 +1231,6 @@ class RepositorioNeon extends Repositorio {
       _vista = null;
     }
     _copia!.abertura = {...corpo}..remove('plano_devolvido');
-    _copiar().ignore();
   }
 
   /// O banco já aceitou: a cópia acompanha, para continuar certa sem internet.
@@ -1190,6 +1242,17 @@ class RepositorioNeon extends Repositorio {
       envios.where((e) => e.carteiraId == carteira).forEach(copia.aplicar);
       _vista = null;
       await _gravarCopia(copia);
+    }
+  }
+
+  /// Depois de uma mudança grande feita pelo banco, como uma importação.
+  Future<void> _acompanhar() async {
+    _copia?.conferidaEm = null;
+    try {
+      await _copiar();
+    } catch (erro) {
+      // A cópia ficou marcada como velha: a próxima conferência traz.
+      debugPrint('Cópia não atualizada: $erro');
     }
   }
 
@@ -1209,6 +1272,7 @@ class RepositorioNeon extends Repositorio {
       if (copia.versao == versao) falta = copia.juntar(corpo);
     }
     copia.completa = true;
+    copia.conferidaEm = DateTime.now();
     _vista = null;
     await _gravarCopia(copia);
   }

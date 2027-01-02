@@ -137,7 +137,7 @@ List<Envio> juntarNaFila(List<Envio> fila, Envio novo) {
   return [...fila]..[i] = aindaNaoExiste ? novo.com(acao: Acao.criar) : novo;
 }
 
-/// O que fica no aparelho de uma carteira: a última resposta do banco ao abrir
+/// O que fica no aparelho de uma carteira, e que as telas mostram: a última resposta do banco ao abrir
 /// (categorias, carteiras, plano) e todos os lançamentos.
 class Copia {
   Copia({required this.carteiraId, required this.abertura});
@@ -147,6 +147,7 @@ class Copia {
       carteiraId: j['carteira'] as String,
       abertura: j['abertura'] as Map<String, dynamic>,
     )..completa = j['completa'] as bool;
+    copia.conferidaEm = DateTime.tryParse(j['conferida'] as String? ?? '');
     copia._sinais.addAll((j['sinais'] as Map).cast());
     (j['linhas'] as List).forEach(copia._incluir);
     return copia;
@@ -157,6 +158,9 @@ class Copia {
 
   /// Falso até a primeira cópia chegar inteira.
   bool completa = false;
+
+  /// Quando ela foi comparada com o banco pela última vez.
+  DateTime? conferidaEm;
 
   /// Muda quando um lançamento é mexido aqui.
   int versao = 0;
@@ -214,6 +218,7 @@ class Copia {
     'carteira': carteiraId,
     'abertura': abertura,
     'completa': completa,
+    'conferida': conferidaEm?.toIso8601String(),
     'sinais': _sinais,
     'linhas': [
       for (final m in _linhas.values)
@@ -246,7 +251,7 @@ class Copia {
   }
 }
 
-// As mesmas contas que o banco faz, para quando não há internet.
+// As mesmas contas que o banco faz, sobre a cópia do aparelho.
 
 ResumoMes _somar(DateTime mes, Iterable<Movimento> lista) {
   var receitas = 0;

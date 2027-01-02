@@ -149,7 +149,11 @@ void main() {
   late Sessao sessao;
   final abertos = <RepositorioNeon>{};
 
-  Future<RepositorioNeon> abrir({String email = 'eric@exemplo.com'}) async {
+  /// Com [validade] zero, toda abertura confere com o banco.
+  Future<RepositorioNeon> abrir({
+    String email = 'eric@exemplo.com',
+    Duration validade = Duration.zero,
+  }) async {
     sessao = Sessao(
       cofre: CofreFalso(jsonEncode({'cookie': 'a=b', 'nome': 'Eric', 'email': email})),
       cliente: MockClient((r) async {
@@ -170,6 +174,7 @@ void main() {
       aoGuardar: () => agendados.add(1),
       paciencia: const Duration(milliseconds: 100),
       intervalo: const Duration(milliseconds: 200),
+      validade: validade,
     );
     abertos.add(repo);
     await sessao.iniciar();
@@ -217,6 +222,7 @@ void main() {
     banco.rede = false;
     final repo = await abrir();
     await repo.preparar();
+    await assentar();
     expect(repo.semInternet, isTrue);
     expect(repo.carteira?.nome, 'Pessoal');
     expect(repo.categorias, hasLength(2));
@@ -277,6 +283,7 @@ void main() {
     final repo = await abrir();
     expect(await despesas(repo), 900);
     expect(repo.pendentes, 4);
+    await assentar();
 
     banco
       ..rede = true
@@ -290,8 +297,7 @@ void main() {
     expect(banco.linhas[novo.id]!['valor'], '8.00');
     expect(banco.linhas['a']!['valor'], '1.00');
     expect(guarda.textos.keys.where((n) => n.startsWith('fila_')), isEmpty);
-    // Agora quem responde é o banco.
-    expect(await despesas(repo), 9999900);
+    expect(await despesas(repo), 900);
   });
 
   test('envia sozinho quando a internet volta', () async {
@@ -377,6 +383,66 @@ void main() {
     banco.rede = false;
     expect(await despesas(repo), 3500);
     expect(await repo.movimentos(FiltroMovimentos(mes: DateTime(2025, 10))), isEmpty);
+  });
+
+  test('olhar os dados não consulta o banco', () async {
+    final primeiro = await abrir();
+    await primeiro.preparar();
+    await assentar();
+    fechar(primeiro);
+
+    const validade = Duration(minutes: 15);
+    banco.pedidos.clear();
+    final repo = await abrir(validade: validade);
+    var avisos = 0;
+    repo.addListener(() => avisos++);
+    expect(await despesas(repo), 3000);
+    await repo.movimentos(const FiltroMovimentos(busca: 'item'));
+    await repo.porCategoria(DateTime(2025, 11), Tipo.despesa);
+    await repo.conferir();
+    await assentar();
+    expect(banco.pedidos, isEmpty);
+
+    // Lançar custa um pedido só.
+    await repo.salvarMovimento(gasto(500));
+    expect(banco.pedidos, ['enviar_lancamentos']);
+    expect(await despesas(repo), 3500);
+
+    // Outra pessoa lançou: aparece ao puxar a tela.
+    banco.por('e', 40, '2025-11-08');
+    await repo.conferir();
+    expect(await despesas(repo), 3500);
+    await repo.recarregar();
+    expect(await despesas(repo), 7500);
+    fechar(repo);
+
+    // Passou o prazo: mostra a cópia na hora e traz a novidade logo depois.
+    banco.por('f', 1, '2025-11-09');
+    for (final nome in guarda.textos.keys.toList()) {
+      final copia = jsonDecode(guarda.textos[nome]!) as Map<String, dynamic>;
+      final antes = DateTime.now().subtract(const Duration(minutes: 16));
+      guarda.textos[nome] = jsonEncode({...copia, 'conferida': antes.toIso8601String()});
+    }
+    final depois = await abrir(validade: validade);
+    expect(await despesas(depois), 7500);
+    avisos = 0;
+    depois.addListener(() => avisos++);
+    await assentar();
+    expect(avisos, greaterThan(0));
+    expect(await despesas(depois), 7600);
+  });
+
+  test('o que o banco muda por conta própria aparece na hora', () async {
+    final repo = await abrir(validade: const Duration(minutes: 15));
+    await repo.preparar();
+    await assentar();
+    // Desfazer uma importação apaga vários lançamentos de uma vez.
+    banco.linhas
+      ..remove('a')
+      ..remove('c');
+    await repo.desfazerImportacao('i1');
+    expect(await despesas(repo), 2000);
+    expect(await repo.movimentos(const FiltroMovimentos()), hasLength(2));
   });
 
   test('troca de carteira sem internet só para uma que já foi aberta', () async {
