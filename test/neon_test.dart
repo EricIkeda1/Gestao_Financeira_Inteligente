@@ -36,7 +36,7 @@ void main() {
           if (r.url.path == '/sign-in/email') {
             return _json(
               {
-                'user': {'name': 'Ana Souza', 'email': 'ana@exemplo.com'},
+                'user': {'name': 'Eric Ikeda', 'email': 'eric@exemplo.com'},
               },
               200,
               {
@@ -51,11 +51,11 @@ void main() {
       await sessao.iniciar();
       expect(sessao.estado, EstadoSessao.fora);
 
-      await sessao.entrar(' ana@exemplo.com ', 'segredo123');
+      await sessao.entrar(' eric@exemplo.com ', 'segredo123');
       expect(sessao.estado, EstadoSessao.dentro);
-      expect(sessao.primeiroNome, 'Ana');
+      expect(sessao.primeiroNome, 'Eric');
       expect(cofre.valor, isNot(contains('segredo123')));
-      expect(jsonDecode(pedidos.first.body), containsPair('email', 'ana@exemplo.com'));
+      expect(jsonDecode(pedidos.first.body), containsPair('email', 'eric@exemplo.com'));
       expect(pedidos.first.headers['Origin'], 'https://localhost');
 
       // Duas chamadas simultâneas usam uma única renovação.
@@ -100,7 +100,7 @@ void main() {
         troca = _json(
           {
             'session': {'id': 's'},
-            'user': {'name': 'Ana', 'email': 'e@gmail.com', 'emailVerified': true},
+            'user': {'name': 'Eric', 'email': 'e@gmail.com', 'emailVerified': true},
           },
           200,
           {'set-cookie': '$_cookie; Path=/'},
@@ -122,7 +122,7 @@ void main() {
                   login?.call() ??
                       _json(
                         {
-                          'user': {'name': 'Ana', 'email': 'e@gmail.com', 'emailVerified': true},
+                          'user': {'name': 'Eric', 'email': 'e@gmail.com', 'emailVerified': true},
                         },
                         200,
                         {'set-cookie': '$_cookie; Path=/'},
@@ -140,7 +140,7 @@ void main() {
         'email': 'e@gmail.com',
         'codigo': 'codigo-unico',
         'perde_senha': perdeSenha,
-        'nome': 'Ana',
+        'nome': 'Eric',
         'foto': null,
       });
 
@@ -155,7 +155,7 @@ void main() {
         expect(jsonDecode(pedidos.last.body), {
           'email': 'e@gmail.com',
           'otp': 'codigo-unico',
-          'name': 'Ana',
+          'name': 'Eric',
         });
         expect(google.abertos, isEmpty);
         expect((sessao.estado, sessao.comGoogle), (EstadoSessao.dentro, true));
@@ -284,7 +284,7 @@ void main() {
           pedidos.add(r);
           return _json(
             {
-              'user': {'name': 'Ana', 'email': 'e@e.co'},
+              'user': {'name': 'Eric', 'email': 'e@e.co'},
             },
             200,
             {'set-cookie': '$_cookie; Path=/'},
@@ -322,7 +322,7 @@ void main() {
           return switch (r.url.pathSegments.last) {
             'token' => _json({'token': jwtFalso(_daquiAPouco)}),
             _ => _json({
-              'user': {'name': 'Ana', 'email': 'e@e.co'},
+              'user': {'name': 'Eric', 'email': 'e@e.co'},
             }),
           };
         }),

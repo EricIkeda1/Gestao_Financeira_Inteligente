@@ -653,7 +653,7 @@ class RepositorioFalso extends Repositorio {
   Assinatura? assinatura;
 
   List<Pessoa> participantes = const [
-    Pessoa(id: 'u1', nome: 'Ana Souza', papel: Papel.admin, dono: true, voce: true),
+    Pessoa(id: 'u1', nome: 'Eric Ikeda', papel: Papel.admin, dono: true, voce: true),
   ];
 
   Papel? papelDoConvite;
@@ -850,8 +850,8 @@ Future<RepositorioFalso> abrirApp(
       logado
           ? jsonEncode({
               'cookie': 'a=b',
-              'nome': 'Ana Souza',
-              'email': 'ana@exemplo.com',
+              'nome': 'Eric Ikeda',
+              'email': 'eric@exemplo.com',
               'google': comGoogle,
             })
           : null,

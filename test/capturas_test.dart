@@ -179,7 +179,7 @@ void main() {
     testWidgets('captura do login $modo', (tester) async {
       await abrirApp(tester, preferencias: {'tema': modo}, logado: false);
       await foto('0_entrar');
-      await tester.enterText(find.byType(TextFormField).first, 'ana@exemplo.com');
+      await tester.enterText(find.byType(TextFormField).first, 'eric@exemplo.com');
       await tester.tap(find.text('Criar agora'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).at(2), 'Segredo1');
