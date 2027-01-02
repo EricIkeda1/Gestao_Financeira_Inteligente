@@ -32,6 +32,12 @@ const googleClientId = String.fromEnvironment(
   defaultValue: '605864048016-gts3m5qi8ohqk5isod6au8jsteu2qaum.apps.googleusercontent.com',
 );
 
+/// Serviço que confere a conta Google escolhida no aparelho (pasta servico/entrar).
+const entradaUrl = String.fromEnvironment(
+  'ENTRADA_URL',
+  defaultValue: 'https://br-little-cherry-bm3e6w8t-entrar.compute.c-18.us-east-1.aws.neon.tech',
+);
+
 /// Para onde a aba volta depois do login com o Google. O Android abre o app
 /// direto neste endereço; se não abrir, a página tem um botão. Precisa estar nos
 /// domínios confiáveis do Neon Auth e no AndroidManifest.xml.

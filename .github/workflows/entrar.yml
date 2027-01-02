@@ -1,0 +1,35 @@
+name: Entrar
+
+# Testa e publica o serviço do login com o Google (servico/entrar). Precisa do
+# secret NEON_API_KEY.
+on:
+  push:
+    branches: [main]
+    paths: [servico/entrar/**, .github/workflows/entrar.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: entrar
+
+jobs:
+  entrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: servico/entrar
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Publicar
+        if: github.ref == 'refs/heads/main'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: bash enviar.sh

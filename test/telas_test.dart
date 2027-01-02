@@ -900,13 +900,51 @@ void main() {
     expect(find.text('Esqueceu a senha?'), findsOneWidget);
   });
 
-  testWidgets('entra com o Google pelo navegador', (tester) async {
+  testWidgets('entra com o Google só pela janela do Android', (tester) async {
     final google = GoogleFalso();
     await abrirApp(
       tester,
       logado: false,
       google: google,
-      servidor: (r) => r.url.path.endsWith('/sign-in/social')
+      servidor: (r) => r.url.path.endsWith('/google')
+          ? http.Response(
+              jsonEncode({
+                'email': 'eric@exemplo.com',
+                'codigo': 'c',
+                'perde_senha': true,
+                'nome': 'Eric Ikeda',
+                'foto': null,
+              }),
+              200,
+            )
+          : http.Response(
+              jsonEncode({
+                'user': {'name': 'Eric Ikeda', 'email': 'eric@exemplo.com', 'emailVerified': true},
+              }),
+              200,
+              headers: {'set-cookie': 'x.session_token=a; Path=/'},
+            ),
+    );
+    await tester.ensureVisible(find.text('Continuar com o Google'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar com o Google'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(google.abertos, isEmpty);
+    expect(find.byType(TelaEntrar), findsNothing);
+    expect(find.textContaining('A senha antiga deixou de valer'), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('se a janela não servir, entra com o Google por uma aba', (tester) async {
+    final google = GoogleFalso();
+    await abrirApp(
+      tester,
+      logado: false,
+      google: google,
+      servidor: (r) => r.url.path.endsWith('/google')
+          ? http.Response('{}', 500)
+          : r.url.path.endsWith('/sign-in/social')
           ? http.Response(
               jsonEncode({'url': 'https://accounts.google.com/x'}),
               200,

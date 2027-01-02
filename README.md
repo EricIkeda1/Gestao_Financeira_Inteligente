@@ -120,6 +120,7 @@ variables > Actions**:
 | `lib/widgets` | Peças usadas em várias telas, como gráficos e campos |
 | `banco` | Estrutura do banco |
 | `servico/pix` | Serviço de pagamentos por Pix |
+| `servico/entrar` | Serviço que confere a conta no login com o Google |
 | `test` | Testes automáticos |
 
 ```bash

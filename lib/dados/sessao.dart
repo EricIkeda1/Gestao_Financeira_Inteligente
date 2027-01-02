@@ -43,6 +43,7 @@ class Sessao extends ChangeNotifier {
     Cofre? cofre,
     this.google = const GoogleDoAparelho(),
     this.url = neonAuthUrl,
+    this.urlDeEntrada = entradaUrl,
     this.noNavegador = kIsWeb,
     DateTime Function()? agora,
   }) : _http = cliente ?? criarClienteDoLogin(),
@@ -53,6 +54,7 @@ class Sessao extends ChangeNotifier {
   final Cofre _cofre;
   final EntradaGoogle google;
   final String url;
+  final String urlDeEntrada;
 
   /// No navegador, o cookie fica com ele e o app não consegue ler nem enviar.
   final bool noNavegador;
@@ -73,6 +75,11 @@ class Sessao extends ChangeNotifier {
   /// Entrou pelo Google: a pessoa pode nem ter uma senha no app.
   bool _comGoogle = false;
   bool get comGoogle => _comGoogle;
+
+  /// A conta tinha senha, mas o e-mail nunca foi confirmado: o servidor apagou a
+  /// senha, que podia ser de outra pessoa.
+  bool _senhaRemovida = false;
+  bool get senhaRemovida => _senhaRemovida;
 
   /// Por que a janela do Android não serviu. Aparece em Minha conta, para o suporte.
   String _motivoDaAba = '';
@@ -140,42 +147,53 @@ class Sessao extends ChangeNotifier {
     'password': senha,
   });
 
-  /// A pessoa escolhe a conta na janela do Android e já entra. Se o servidor não
-  /// aceitar esse caminho, abre uma aba, e o login termina em [terminarGoogle].
+  /// A pessoa escolhe a conta na janela do Android e já entra: o serviço confere a
+  /// escolha com o Google e manda um código de uso único para o login.
+  ///
+  /// Se ele estiver fora do ar, abre uma aba, e o login termina em [terminarGoogle].
   Future<void> comecarGoogle({bool manter = true}) async {
     // Uma volta antiga que ninguém leu não pode valer para este pedido.
     await google.retorno();
     _motivoDaAba = '';
-    http.Response? resposta;
+    _senhaRemovida = false;
     String? email;
     try {
       final comprovante = await google.escolherConta();
       if (comprovante == null) return;
       email = emailDoComprovante(comprovante);
-      resposta = await _pedirGoogle({
-        'idToken': {'token': comprovante},
-      });
-      if (lerCookieDeSessao(resposta.headers['set-cookie']) != null) {
-        await _abrirSessao(resposta, manter: manter, comGoogle: true);
-        return;
-      }
-      _motivoDaAba = 'sem sessão';
+      await _entrarComComprovante(comprovante, manter: manter);
+      return;
     } on ErroApp catch (erro) {
-      // Estes a aba também não resolve.
-      if (const {
-        Falha.semConexao,
-        Falha.googleNaoLigado,
-        Falha.muitasTentativas,
-      }.contains(erro.falha)) {
-        rethrow;
-      }
-      resposta = null;
       _motivoDaAba = erro.detalhe;
     }
-    if (lerDesafio(resposta?.headers['set-cookie']) == null) {
-      resposta = await _pedirGoogle({'loginHint': ?email});
+    await _abrirAba(await _pedirGoogle({'loginHint': ?email}), manter: manter);
+  }
+
+  Future<void> _entrarComComprovante(String comprovante, {required bool manter}) async {
+    final resposta = await _tentar(
+      () => _http.post(
+        Uri.parse('$urlDeEntrada/google'),
+        headers: const {'Content-Type': 'application/json'},
+        body: jsonEncode({'comprovante': comprovante}),
+      ),
+    );
+    final entrada = _json(resposta);
+    if (resposta.statusCode != 200 || entrada is! Map<String, dynamic>) {
+      final codigo = entrada is Map<String, dynamic> ? '${entrada['code'] ?? ''}' : '';
+      throw ErroApp(Falha.googleIndisponivel, 'entrar ${resposta.statusCode} $codigo'.trim());
     }
-    await _abrirAba(resposta!, manter: manter);
+    await _autenticar(
+      '/sign-in/email-otp',
+      {
+        'email': entrada['email'] as String,
+        'otp': entrada['codigo'] as String,
+        'name': entrada['nome'] as String,
+        'image': ?entrada['foto'] as String?,
+      },
+      manter: manter,
+      comGoogle: true,
+      senhaRemovida: entrada['perde_senha'] == true,
+    );
   }
 
   Future<http.Response> _pedirGoogle(Map<String, Object> dados) => _enviar('/sign-in/social', {
@@ -389,12 +407,20 @@ class Sessao extends ChangeNotifier {
     String caminho,
     Map<String, Object> dados, {
     bool manter = true,
-  }) async => _abrirSessao(await _enviar(caminho, dados), manter: manter);
+    bool comGoogle = false,
+    bool senhaRemovida = false,
+  }) async => _abrirSessao(
+    await _enviar(caminho, dados),
+    manter: manter,
+    comGoogle: comGoogle,
+    senhaRemovida: senhaRemovida,
+  );
 
   Future<void> _abrirSessao(
     http.Response resposta, {
     required bool manter,
     bool comGoogle = false,
+    bool senhaRemovida = false,
   }) async {
     final cookie = noNavegador
         ? _cookieDoNavegador
@@ -411,6 +437,7 @@ class Sessao extends ChangeNotifier {
     _cookie = cookie;
     _manter = manter;
     _comGoogle = comGoogle;
+    _senhaRemovida = senhaRemovida;
     _desafio = null;
     _emailConfirmado = usuario['emailVerified'] == true;
     _nome = usuario['name'] as String? ?? '';
@@ -478,11 +505,7 @@ class Sessao extends ChangeNotifier {
       'INVALID_EMAIL' => Falha.emailInvalido,
       'PASSWORD_TOO_SHORT' => Falha.senhaCurta,
       'INVALID_OTP' || 'OTP_EXPIRED' => Falha.codigoInvalido,
-      'OAUTH_LINK_ERROR' || 'EMAIL_NOT_VERIFIED' => Falha.googleNaoLigado,
-      'INVALID_TOKEN' ||
-      'ID_TOKEN_NOT_SUPPORTED' ||
-      'PROVIDER_NOT_FOUND' ||
-      'INVALID_CALLBACK_URL' => Falha.googleIndisponivel,
+      'PROVIDER_NOT_FOUND' || 'INVALID_CALLBACK_URL' => Falha.googleIndisponivel,
       'TOO_MANY_ATTEMPTS' => Falha.muitasTentativas,
       _ when status == 401 => Falha.sessaoExpirada,
       _ => Falha.desconhecida,

@@ -76,6 +76,8 @@ void main() {
         cofre: cofre,
         google: google,
         cliente: MockClient((r) async {
+          // Fora do ar: sobra a aba.
+          if (r.url.path == '/google') return _json({'code': 'BANCO'}, 500);
           pedidos.add(r);
           return switch (r.url.path) {
             '/sign-in/social' => _json(
@@ -105,77 +107,96 @@ void main() {
         );
       });
 
+      /// O serviço de entrada e o login, com o que cada um responde.
+      Sessao comServico(http.Response Function() servico, {http.Response Function()? login}) =>
+          Sessao(
+            url: 'https://auth',
+            urlDeEntrada: 'https://entrar',
+            cofre: cofre,
+            google: google,
+            cliente: MockClient((r) async {
+              pedidos.add(r);
+              return switch ('${r.url}') {
+                'https://entrar/google' => servico(),
+                'https://auth/sign-in/email-otp' =>
+                  login?.call() ??
+                      _json(
+                        {
+                          'user': {'name': 'Eric', 'email': 'e@gmail.com', 'emailVerified': true},
+                        },
+                        200,
+                        {'set-cookie': '$_cookie; Path=/'},
+                      ),
+                'https://auth/sign-in/social' => _json(
+                  {'url': 'https://accounts.google.com/x'},
+                  200,
+                  {'set-cookie': '$desafio; Path=/'},
+                ),
+                _ => throw StateError('${r.url}'),
+              };
+            }),
+          );
+      http.Response entrada({bool perdeSenha = false}) => _json({
+        'email': 'e@gmail.com',
+        'codigo': 'codigo-unico',
+        'perde_senha': perdeSenha,
+        'nome': 'Eric',
+        'foto': null,
+      });
+
       test('a janela do Android entra direto, e fechar não faz nada', () async {
-        final sessao = Sessao(
-          url: 'https://auth',
-          cofre: cofre,
-          google: google,
-          cliente: MockClient((r) async {
-            pedidos.add(r);
-            return _json(
-              {
-                'redirect': false,
-                'user': {'name': 'Eric', 'email': 'e@gmail.com', 'emailVerified': true},
-              },
-              200,
-              {'set-cookie': '$_cookie; Path=/'},
-            );
-          }),
-        );
+        final sessao = comServico(entrada);
         google.comprovante = null;
         await sessao.comecarGoogle();
         expect(pedidos, isEmpty);
         google.comprovante = 'abc';
         await sessao.comecarGoogle();
-        expect(
-          jsonDecode(pedidos.single.body),
-          containsPair('idToken', {'token': 'abc'}),
-        );
+        expect(jsonDecode(pedidos.first.body), {'comprovante': 'abc'});
+        expect(jsonDecode(pedidos.last.body), {
+          'email': 'e@gmail.com',
+          'otp': 'codigo-unico',
+          'name': 'Eric',
+        });
         expect(google.abertos, isEmpty);
         expect((sessao.estado, sessao.comGoogle), (EstadoSessao.dentro, true));
-        expect(sessao.motivoDaAba, isEmpty);
+        expect((sessao.motivoDaAba, sessao.senhaRemovida), ('', false));
+        expect(cofre.valor, isNot(contains('codigo-unico')));
+      });
+
+      test('avisa quando a senha antiga deixou de valer', () async {
+        final sessao = comServico(() => entrada(perdeSenha: true));
+        await sessao.comecarGoogle();
+        expect(sessao.senhaRemovida, isTrue);
       });
 
       test('sem a janela, pede a aba e lembra o motivo', () async {
         final sessao = criar();
         google.semJanela = true;
         await sessao.comecarGoogle();
-        expect(jsonDecode(pedidos.single.body), isNot(contains('idToken')));
         expect((google.abertos.length, sessao.motivoDaAba), (1, 'janela x'));
         google.volta = volta('neon_auth_session_verifier=abc');
         expect(await sessao.terminarGoogle(), isTrue);
         expect(jsonDecode(cofre.valor!), containsPair('motivo', 'janela x'));
       });
 
-      test('se o servidor recusa a janela, tenta a aba com a mesma conta', () async {
-        final google = GoogleFalso()
-          ..comprovante = 'a.${base64Url.encode(utf8.encode('{"email":"e@gmail.com"}'))}.c';
-        final corpos = <Map<String, dynamic>>[];
-        var codigo = 'ALGUM_ERRO';
-        final sessao = Sessao(
-          url: 'https://auth',
-          cofre: cofre,
-          google: google,
-          cliente: MockClient((r) async {
-            final corpo = jsonDecode(r.body) as Map<String, dynamic>;
-            corpos.add(corpo);
-            return corpo.containsKey('idToken')
-                ? _json({'code': codigo}, 400)
-                : _json(
-                    {'url': 'https://accounts.google.com/x'},
-                    200,
-                    {'set-cookie': '$desafio; Path=/'},
-                  );
-          }),
-        );
-        await sessao.comecarGoogle();
-        expect(corpos.last, containsPair('loginHint', 'e@gmail.com'));
-        expect(sessao.motivoDaAba, '/sign-in/social 400 ALGUM_ERRO');
-        expect(google.abertos, hasLength(1));
-
-        codigo = 'OAUTH_LINK_ERROR';
-        await expectLater(sessao.comecarGoogle(), _falha(Falha.googleNaoLigado));
-        expect(google.abertos, hasLength(1));
+      test('com o serviço ou o código recusados, abre a aba com a mesma conta', () async {
+        google.comprovante = 'a.${base64Url.encode(utf8.encode('{"email":"e@gmail.com"}'))}.c';
+        for (final (servico, login, motivo) in [
+          (() => _json({'code': 'BANCO'}, 500), null, 'entrar 500 BANCO'),
+          (() => throw http.ClientException('fora'), null, 'fora'),
+          (
+            entrada,
+            () => _json({'code': 'INVALID_OTP'}, 400),
+            '/sign-in/email-otp 400 INVALID_OTP',
+          ),
+        ]) {
+          google.abertos.clear();
+          final sessao = comServico(servico, login: login);
+          await sessao.comecarGoogle();
+          expect(jsonDecode(pedidos.last.body), containsPair('loginHint', 'e@gmail.com'));
+          expect(sessao.motivoDaAba, motivo);
+          expect(google.abertos, hasLength(1));
+        }
       });
 
       test('abre a aba e termina o login quando ela volta', () async {

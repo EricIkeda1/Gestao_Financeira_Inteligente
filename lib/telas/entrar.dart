@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../dados/erros.dart';
+import '../dados/sessao.dart';
 import '../escopo.dart';
 import '../tema.dart';
 import '../widgets/ondas.dart';
@@ -92,8 +93,23 @@ class _TelaEntrarState extends State<TelaEntrar> {
     });
   }
 
-  Future<void> _entrarComGoogle() =>
-      _esperar(() => context.sessao.comecarGoogle(manter: _manter));
+  Future<void> _entrarComGoogle() async {
+    final sessao = context.sessao;
+    // Ao entrar, esta tela já não existe.
+    final avisos = ScaffoldMessenger.of(context);
+    final semSenha = context.t(
+      'Você entrou com o Google. A senha antiga deixou de valer; para criar outra, use '
+          '"Esqueceu a senha?" na tela de entrada.',
+      'You signed in with Google. Your old password no longer works; to create another, use '
+          '"Forgot password?" on the sign-in screen.',
+    );
+    await _esperar(() => sessao.comecarGoogle(manter: _manter));
+    if (sessao.estado == EstadoSessao.dentro && sessao.senhaRemovida) {
+      avisos.showSnackBar(
+        SnackBar(content: Text(semSenha), duration: const Duration(seconds: 8)),
+      );
+    }
+  }
 
   /// A aba do Google chamou o app de volta: termina o login.
   Future<void> _voltouDoGoogle() async {

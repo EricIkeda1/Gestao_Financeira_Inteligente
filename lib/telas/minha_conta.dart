@@ -72,8 +72,8 @@ class TelaMinhaConta extends StatelessWidget {
                   icone: Icons.mark_email_read_outlined,
                   nome: context.t('Confirmar e-mail', 'Confirm email'),
                   detalhe: context.t(
-                    'Para entrar também com o Google.',
-                    'So you can also sign in with Google.',
+                    'Assim a senha continua valendo se você entrar com o Google.',
+                    'So your password keeps working if you sign in with Google.',
                   ),
                   aoTocar: () => _abrir(context, const _FolhaConfirmarEmail()),
                 ),
@@ -348,8 +348,8 @@ class _FolhaConfirmarEmailState extends State<_FolhaConfirmarEmail> {
       avisar(
         context,
         context.t(
-          'E-mail confirmado. Agora você também pode entrar com o Google.',
-          'Email confirmed. You can now sign in with Google too.',
+          'E-mail confirmado. Você pode entrar com a senha ou com o Google.',
+          'Email confirmed. You can sign in with your password or with Google.',
         ),
       );
       Navigator.pop(context);
