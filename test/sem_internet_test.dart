@@ -149,9 +149,9 @@ void main() {
   late Sessao sessao;
   final abertos = <RepositorioNeon>{};
 
-  Future<RepositorioNeon> abrir({String email = 'eric@exemplo.com'}) async {
+  Future<RepositorioNeon> abrir({String email = 'ana@exemplo.com'}) async {
     sessao = Sessao(
-      cofre: CofreFalso(jsonEncode({'cookie': 'a=b', 'nome': 'Eric', 'email': email})),
+      cofre: CofreFalso(jsonEncode({'cookie': 'a=b', 'nome': 'Ana', 'email': email})),
       cliente: MockClient((r) async {
         if (!banco.rede) throw http.ClientException('sem rede');
         return http.Response(

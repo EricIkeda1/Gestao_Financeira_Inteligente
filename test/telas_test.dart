@@ -26,7 +26,7 @@ void main() {
 
   testWidgets('Início mostra os totais do mês', (tester) async {
     await abrirApp(tester);
-    expect(find.text('Olá, Eric! 👋'), findsOneWidget);
+    expect(find.text('Olá, Ana! 👋'), findsOneWidget);
     expect(find.text(rs('7.495,00')), findsOneWidget);
     expect(find.text(rs('1.080,00')), findsOneWidget);
     expect(find.text(rs('6.415,00')), findsOneWidget);
@@ -75,8 +75,8 @@ void main() {
 
   testWidgets('erro ao salvar mantém o que foi digitado', (tester) async {
     final repo = await abrirApp(tester);
-    await tester.ensureVisible(find.text('Notebook Lenovo i5 usado'));
-    await tester.tap(find.text('Notebook Lenovo i5 usado'));
+    await tester.ensureVisible(find.text('Venda da bicicleta'));
+    await tester.tap(find.text('Venda da bicicleta'));
     await tester.pumpAndSettle();
     expect(find.text('Editar receita'), findsOneWidget);
     repo.falharCom = const ErroApp(Falha.semConexao);
@@ -84,7 +84,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Sem conexão'), findsOneWidget);
     expect(find.byType(TelaFormulario), findsOneWidget);
-    expect(find.text('1.863,00'), findsOneWidget);
+    expect(find.text('650,00'), findsOneWidget);
   });
 
   testWidgets('Movimentos agrupa por dia, filtra, busca e exclui', (tester) async {
@@ -104,19 +104,19 @@ void main() {
     await tester.tap(na('Todos'));
     await tester.tap(find.byTooltip('Buscar'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.descendant(of: tela, matching: find.byType(TextField)), 'ssd');
+    await tester.enterText(find.descendant(of: tela, matching: find.byType(TextField)), 'aula');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(na('Transferir SSD do Pc antigo'), findsOneWidget);
+    expect(na('Aula particular'), findsOneWidget);
     expect(na('Compras do mês'), findsNothing);
 
-    await tester.tap(na('Transferir SSD do Pc antigo'));
+    await tester.tap(na('Aula particular'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Excluir'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Excluir'));
     await tester.pumpAndSettle();
-    expect(repo.itens.any((m) => m.descricao.contains('SSD')), isFalse);
+    expect(repo.itens.any((m) => m.descricao.contains('Aula')), isFalse);
     expect(na('Nenhum lançamento encontrado.'), findsOneWidget);
   });
 
@@ -234,9 +234,9 @@ void main() {
     }
 
     await arrastar(-60);
-    expect(find.text('Olá, Eric! 👋'), findsOneWidget, reason: 'arraste curto volta');
+    expect(find.text('Olá, Ana! 👋'), findsOneWidget, reason: 'arraste curto volta');
     await arrastar(180);
-    expect(find.text('Olá, Eric! 👋'), findsOneWidget, reason: 'não há nada à esquerda');
+    expect(find.text('Olá, Ana! 👋'), findsOneWidget, reason: 'não há nada à esquerda');
     await arrastar(30, y: -200);
     expect(find.byType(TelaInicio), findsOneWidget, reason: 'rolar a tela não troca');
 
@@ -346,7 +346,7 @@ void main() {
     expect(find.byType(TelaInicio), findsNothing);
     expect(opacidade(TelaMovimentos), 1);
 
-    await tester.tap(find.text('Notebook Lenovo i5 usado'));
+    await tester.tap(find.text('Venda da bicicleta'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
     expect(opacidade(TelaFormulario), inExclusiveRange(0, 1));
@@ -433,15 +433,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Minha conta'));
     await tester.pumpAndSettle();
-    expect(find.text('EI'), findsOneWidget);
-    expect(find.text('eric@exemplo.com'), findsOneWidget);
+    expect(find.text('AS'), findsOneWidget);
+    expect(find.text('ana@exemplo.com'), findsOneWidget);
     expect(find.text('Gratuito'), findsOneWidget);
     await tester.tap(find.text('Nome'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Yuji Ikeda');
+    await tester.enterText(find.byType(TextField), 'Bia Lima');
     await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
     await tester.pumpAndSettle();
-    expect(find.text('YI'), findsOneWidget);
+    expect(find.text('BL'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Trocar senha'));
     await tester.pumpAndSettle();
@@ -821,7 +821,7 @@ void main() {
     repo.falharCom = null;
     await tester.tap(find.text('Tentar de novo'));
     await tester.pumpAndSettle();
-    expect(find.text('Olá, Eric! 👋'), findsOneWidget);
+    expect(find.text('Olá, Ana! 👋'), findsOneWidget);
   });
 
   testWidgets('login valida os campos', (tester) async {
@@ -873,7 +873,7 @@ void main() {
 
   testWidgets('recupera a senha em dois passos', (tester) async {
     await abrirApp(tester, logado: false);
-    await tester.enterText(find.byType(TextFormField).first, 'eric@exemplo.com');
+    await tester.enterText(find.byType(TextFormField).first, 'ana@exemplo.com');
     await tester.tap(find.text('Esqueceu a senha?'));
     await tester.pumpAndSettle();
     expect(find.text('Recuperar sua senha'), findsOneWidget);
@@ -881,7 +881,7 @@ void main() {
     // O e-mail digitado no login já vem preenchido.
     await tester.tap(find.text('Enviar código'));
     await tester.pumpAndSettle();
-    expect(find.text('Enviamos um código para eric@exemplo.com.'), findsOneWidget);
+    expect(find.text('Enviamos um código para ana@exemplo.com.'), findsOneWidget);
     final trocar = find.widgetWithText(FilledButton, 'Trocar senha');
     await tester.ensureVisible(trocar);
     await tester.tap(trocar);
@@ -909,17 +909,17 @@ void main() {
       servidor: (r) => r.url.path.endsWith('/google')
           ? http.Response(
               jsonEncode({
-                'email': 'eric@exemplo.com',
+                'email': 'ana@exemplo.com',
                 'codigo': 'c',
                 'perde_senha': true,
-                'nome': 'Eric Ikeda',
+                'nome': 'Ana Souza',
                 'foto': null,
               }),
               200,
             )
           : http.Response(
               jsonEncode({
-                'user': {'name': 'Eric Ikeda', 'email': 'eric@exemplo.com', 'emailVerified': true},
+                'user': {'name': 'Ana Souza', 'email': 'ana@exemplo.com', 'emailVerified': true},
               }),
               200,
               headers: {'set-cookie': 'x.session_token=a; Path=/'},
@@ -952,7 +952,7 @@ void main() {
             )
           : http.Response(
               jsonEncode({
-                'user': {'name': 'Eric Ikeda', 'email': 'eric@exemplo.com', 'emailVerified': true},
+                'user': {'name': 'Ana Souza', 'email': 'ana@exemplo.com', 'emailVerified': true},
               }),
               200,
               headers: {'set-cookie': 'x.session_token=a; Path=/'},
@@ -997,7 +997,7 @@ void main() {
     expect(find.textContaining('(invalid_code)'), findsOneWidget);
     await voltar('neon_auth_session_verifier=abc');
     expect(find.byType(TelaEntrar), findsNothing);
-    expect(find.text('Olá, Eric! 👋'), findsOneWidget);
+    expect(find.text('Olá, Ana! 👋'), findsOneWidget);
   });
 
   testWidgets('quem entrou pelo Google deleta a conta com um código', (tester) async {
@@ -1062,7 +1062,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await abrirApp(tester, logado: false, tela: const Size(320, 640));
-    await tester.enterText(find.byType(TextFormField).first, 'eric@exemplo.com');
+    await tester.enterText(find.byType(TextFormField).first, 'ana@exemplo.com');
     Future<void> tocar(String texto) async {
       await tester.ensureVisible(find.text(texto));
       await tester.pumpAndSettle();

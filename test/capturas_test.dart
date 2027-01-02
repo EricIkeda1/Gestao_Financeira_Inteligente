@@ -124,7 +124,7 @@ void main() {
       await repo.salvarMeta(const Meta(nome: 'Celular novo', icone: 'celular', alvo: 180000));
       await repo.guardarNaMeta('m1', 180000, agoraFixo);
       for (final (tipo, nome, categoria, centavos) in [
-        (Tipo.receita, 'Salário', 'obra', 350000),
+        (Tipo.receita, 'Salário', 'salario', 350000),
         (Tipo.despesa, 'Aluguel', 'mercado', 90000),
       ]) {
         await repo.salvarAutomatica(
@@ -179,7 +179,7 @@ void main() {
     testWidgets('captura do login $modo', (tester) async {
       await abrirApp(tester, preferencias: {'tema': modo}, logado: false);
       await foto('0_entrar');
-      await tester.enterText(find.byType(TextFormField).first, 'eric@exemplo.com');
+      await tester.enterText(find.byType(TextFormField).first, 'ana@exemplo.com');
       await tester.tap(find.text('Criar agora'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).at(2), 'Segredo1');

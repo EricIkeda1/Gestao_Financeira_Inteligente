@@ -170,5 +170,7 @@ flutter test
 
 ## Licença
 
-Copyright © 2026-2027 Eric Ikeda. **Todos os direitos reservados.** O código está público só para consulta:
-não é permitido copiar, modificar, distribuir ou vender sem autorização por escrito. Veja [LICENSE](LICENSE).
+Autor: [EricIkeda1](https://github.com/EricIkeda1). Copyright © 2026-2027. **Todos os direitos reservados.**
+
+O código está público só para consulta: não é permitido copiar, modificar, distribuir ou vender sem
+autorização por escrito. Veja [LICENSE](LICENSE).

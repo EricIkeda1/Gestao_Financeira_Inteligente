@@ -93,7 +93,7 @@ Atualizacao atualizacaoDeTeste({int instalada = 17, List<int> apk = const [1, 2,
       ),
     );
 
-/// Dados em memória, com o mesmo comportamento que as telas esperam do Neon.
+/// Dados inventados, em memória, com o mesmo comportamento que as telas esperam do Neon.
 class RepositorioFalso extends Repositorio {
   RepositorioFalso({bool comDados = true}) {
     if (!comDados) return;
@@ -108,30 +108,12 @@ class RepositorioFalso extends Repositorio {
             categoriaId: categoria,
           ),
         );
-    lancar(
-      Tipo.receita,
-      'vendas',
-      'Notebook Lenovo i5 usado',
-      186300,
-      DateTime(2025, 11, 23, 12, 29),
-    );
-    lancar(
-      Tipo.receita,
-      'formatacao',
-      'Garota do atacarejo',
-      18000,
-      DateTime(2025, 11, 22, 12, 29),
-    );
-    lancar(
-      Tipo.receita,
-      'obra',
-      'Transferir SSD do Pc antigo',
-      23000,
-      DateTime(2025, 11, 20, 5, 11),
-    );
+    lancar(Tipo.receita, 'vendas', 'Venda da bicicleta', 65000, DateTime(2025, 11, 23, 12, 29));
+    lancar(Tipo.receita, 'freelance', 'Arte para convite', 48000, DateTime(2025, 11, 22, 14, 10));
+    lancar(Tipo.receita, 'freelance', 'Aula particular', 32000, DateTime(2025, 11, 20, 9, 30));
     lancar(Tipo.despesa, 'mercado', 'Compras do mês', 64000, DateTime(2025, 11, 15, 18, 40));
     lancar(Tipo.despesa, 'transporte', 'Combustível', 44000, DateTime(2025, 11, 12, 8, 5));
-    lancar(Tipo.receita, 'vendas', 'Computador completo', 522200, DateTime(2025, 11, 5, 10, 0));
+    lancar(Tipo.receita, 'salario', 'Salário do mês', 604500, DateTime(2025, 11, 5, 10, 0));
     lancar(Tipo.receita, 'vendas', 'Vendas de outubro', 610000, DateTime(2025, 10, 10, 9));
     lancar(Tipo.despesa, 'mercado', '', 198000, DateTime(2025, 10, 9, 9));
     lancar(Tipo.receita, 'vendas', 'Vendas de setembro', 500000, DateTime(2025, 9, 10, 9));
@@ -178,8 +160,8 @@ class RepositorioFalso extends Repositorio {
 
   @override
   final categorias = [
-    const Categoria(id: 'formatacao', nome: 'Formatação', tipo: Tipo.receita, icone: 'notebook'),
-    const Categoria(id: 'obra', nome: 'Mão de obra', tipo: Tipo.receita, icone: 'servico'),
+    const Categoria(id: 'freelance', nome: 'Freelance', tipo: Tipo.receita, icone: 'notebook'),
+    const Categoria(id: 'salario', nome: 'Salário', tipo: Tipo.receita, icone: 'dinheiro'),
     const Categoria(id: 'mercado', nome: 'Mercado', tipo: Tipo.despesa, icone: 'carrinho'),
     const Categoria(id: 'transporte', nome: 'Transporte', tipo: Tipo.despesa, icone: 'carro'),
     const Categoria(id: 'vendas', nome: 'Vendas', tipo: Tipo.receita, icone: 'vendas'),
@@ -671,7 +653,7 @@ class RepositorioFalso extends Repositorio {
   Assinatura? assinatura;
 
   List<Pessoa> participantes = const [
-    Pessoa(id: 'u1', nome: 'Eric Ikeda', papel: Papel.admin, dono: true, voce: true),
+    Pessoa(id: 'u1', nome: 'Ana Souza', papel: Papel.admin, dono: true, voce: true),
   ];
 
   Papel? papelDoConvite;
@@ -868,8 +850,8 @@ Future<RepositorioFalso> abrirApp(
       logado
           ? jsonEncode({
               'cookie': 'a=b',
-              'nome': 'Eric Ikeda',
-              'email': 'eric@exemplo.com',
+              'nome': 'Ana Souza',
+              'email': 'ana@exemplo.com',
               'google': comGoogle,
             })
           : null,

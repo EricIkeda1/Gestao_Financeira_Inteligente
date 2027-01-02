@@ -36,7 +36,7 @@ void main() {
           if (r.url.path == '/sign-in/email') {
             return _json(
               {
-                'user': {'name': 'Eric Ikeda', 'email': 'eric@exemplo.com'},
+                'user': {'name': 'Ana Souza', 'email': 'ana@exemplo.com'},
               },
               200,
               {
@@ -51,11 +51,11 @@ void main() {
       await sessao.iniciar();
       expect(sessao.estado, EstadoSessao.fora);
 
-      await sessao.entrar(' eric@exemplo.com ', 'segredo123');
+      await sessao.entrar(' ana@exemplo.com ', 'segredo123');
       expect(sessao.estado, EstadoSessao.dentro);
-      expect(sessao.primeiroNome, 'Eric');
+      expect(sessao.primeiroNome, 'Ana');
       expect(cofre.valor, isNot(contains('segredo123')));
-      expect(jsonDecode(pedidos.first.body), containsPair('email', 'eric@exemplo.com'));
+      expect(jsonDecode(pedidos.first.body), containsPair('email', 'ana@exemplo.com'));
       expect(pedidos.first.headers['Origin'], 'https://localhost');
 
       // Duas chamadas simultâneas usam uma única renovação.
@@ -100,7 +100,7 @@ void main() {
         troca = _json(
           {
             'session': {'id': 's'},
-            'user': {'name': 'Eric', 'email': 'e@gmail.com', 'emailVerified': true},
+            'user': {'name': 'Ana', 'email': 'e@gmail.com', 'emailVerified': true},
           },
           200,
           {'set-cookie': '$_cookie; Path=/'},
@@ -122,7 +122,7 @@ void main() {
                   login?.call() ??
                       _json(
                         {
-                          'user': {'name': 'Eric', 'email': 'e@gmail.com', 'emailVerified': true},
+                          'user': {'name': 'Ana', 'email': 'e@gmail.com', 'emailVerified': true},
                         },
                         200,
                         {'set-cookie': '$_cookie; Path=/'},
@@ -140,7 +140,7 @@ void main() {
         'email': 'e@gmail.com',
         'codigo': 'codigo-unico',
         'perde_senha': perdeSenha,
-        'nome': 'Eric',
+        'nome': 'Ana',
         'foto': null,
       });
 
@@ -155,7 +155,7 @@ void main() {
         expect(jsonDecode(pedidos.last.body), {
           'email': 'e@gmail.com',
           'otp': 'codigo-unico',
-          'name': 'Eric',
+          'name': 'Ana',
         });
         expect(google.abertos, isEmpty);
         expect((sessao.estado, sessao.comGoogle), (EstadoSessao.dentro, true));
@@ -284,7 +284,7 @@ void main() {
           pedidos.add(r);
           return _json(
             {
-              'user': {'name': 'Eric', 'email': 'e@e.co'},
+              'user': {'name': 'Ana', 'email': 'e@e.co'},
             },
             200,
             {'set-cookie': '$_cookie; Path=/'},
@@ -295,7 +295,7 @@ void main() {
       expect(sessao.estado, EstadoSessao.dentro);
       expect(cofre.valor, isNull);
       expect(jsonDecode(pedidos.single.body), containsPair('rememberMe', false));
-      await sessao.mudarNome('Yuji');
+      await sessao.mudarNome('Bia');
       expect(cofre.valor, isNull);
 
       await sessao.entrar('e@e.co', 'segredo123');
@@ -322,7 +322,7 @@ void main() {
           return switch (r.url.pathSegments.last) {
             'token' => _json({'token': jwtFalso(_daquiAPouco)}),
             _ => _json({
-              'user': {'name': 'Eric', 'email': 'e@e.co'},
+              'user': {'name': 'Ana', 'email': 'e@e.co'},
             }),
           };
         }),
@@ -367,10 +367,10 @@ void main() {
         }),
       );
       await sessao.iniciar();
-      await sessao.mudarNome(' Yuji Ikeda ');
-      expect(sessao.primeiroNome, 'Yuji');
+      await sessao.mudarNome(' Bia Lima ');
+      expect(sessao.primeiroNome, 'Bia');
       expect(pedidos.last.headers['Cookie'], _cookie);
-      expect(jsonDecode(pedidos.last.body), {'name': 'Yuji Ikeda'});
+      expect(jsonDecode(pedidos.last.body), {'name': 'Bia Lima'});
 
       await expectLater(
         sessao.mudarSenha(atual: 'errada', nova: 'senha-nova'),
@@ -379,7 +379,7 @@ void main() {
       await sessao.mudarSenha(atual: 'senha-velha', nova: 'senha-nova');
       expect((jsonDecode(pedidos.last.body) as Map)['revokeOtherSessions'], isTrue);
       expect(cofre.valor, contains('session_token=novo'));
-      expect(cofre.valor, contains('Yuji Ikeda'));
+      expect(cofre.valor, contains('Bia Lima'));
       expect(cofre.valor, isNot(contains('senha')));
     });
 
@@ -509,7 +509,7 @@ void main() {
       await repo.salvarMovimento(
         Movimento(
           tipo: Tipo.receita,
-          centavos: 186305,
+          centavos: 123405,
           descricao: 'Notebook',
           quando: DateTime(2025, 11, 23, 12, 29),
           categoriaId: 'k1',
@@ -521,7 +521,7 @@ void main() {
             'acao': 'criar',
             'id': matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')),
             'tipo': 'receita',
-            'valor': '1863.05',
+            'valor': '1234.05',
             'descricao': 'Notebook',
             'categoria_id': 'k1',
             'data_hora': '2025-11-23T12:29:00',

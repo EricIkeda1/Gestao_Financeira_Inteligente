@@ -25,7 +25,7 @@ void main() {
   final dia = DateTime(2025, 11, 23, 19, 6);
 
   test('dinheiro', () {
-    expect(_pt.dinheiro(186300), 'R\$\u00A01.863,00');
+    expect(_pt.dinheiro(123400), 'R\$\u00A01.234,00');
     expect(_pt.dinheiro(-5), '- R\$\u00A00,05');
     expect(_pt.comSinal(18000), '+\u00A0R\$\u00A0180,00');
     expect(_pt.numero(99999999999), '999.999.999,99');
@@ -70,7 +70,7 @@ void main() {
       expect(centavosDe(texto), centavos);
     }
     expect(decimalDe(5), '0.05');
-    expect(decimalDe(186300), '1863.00');
+    expect(decimalDe(123400), '1234.00');
     expect(dataHoraIso(DateTime(2025, 1, 2, 3, 4)), '2025-01-02T03:04:00');
   });
 

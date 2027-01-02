@@ -131,7 +131,7 @@ jobs:
             desfeitos+=" $(git log --format=%H --grep='^This reverts commit' "$anterior..HEAD")"
             # Nem o que mudou só fora do app.
             notas=$(git log --format='%H %s' "$anterior..HEAD" \
-              -- . ':!*.md' ':!LICENSE' ':!docs' ':!.github' \
+              -- . ':!*.md' ':!LICENSE' ':!docs' ':!test' ':!.github' \
               | grep -vF "$(printf '%s\n' nenhum $desfeitos)" | cut -d' ' -f2- | awk '!visto[$0]++')
           else
             notas="Atualização pelo próprio app"
