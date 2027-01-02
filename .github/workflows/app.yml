@@ -3,6 +3,8 @@ name: App
 on:
   push:
     branches: [main]
+    # Mudar só os textos do repositório não publica uma versão do app.
+    paths-ignore: ['**.md', LICENSE, 'docs/**', .github/workflows/telas.yml]
   pull_request:
   workflow_dispatch:
 
@@ -127,7 +129,9 @@ jobs:
             # O que foi desfeito antes de publicar não aparece nas novidades.
             desfeitos=$(git log --format=%B "$anterior..HEAD" | sed -nE 's/^This reverts commit ([0-9a-f]{40}).*/\1/p')
             desfeitos+=" $(git log --format=%H --grep='^This reverts commit' "$anterior..HEAD")"
+            # Nem o que mudou só fora do app.
             notas=$(git log --format='%H %s' "$anterior..HEAD" \
+              -- . ':!*.md' ':!LICENSE' ':!docs' ':!.github' \
               | grep -vF "$(printf '%s\n' nenhum $desfeitos)" | cut -d' ' -f2- | awk '!visto[$0]++')
           else
             notas="Atualização pelo próprio app"

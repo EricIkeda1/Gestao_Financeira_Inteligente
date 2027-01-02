@@ -1,35 +1,45 @@
 # Gestão Financeira Inteligente
 
-App em Flutter para controlar receitas e despesas, com banco de dados Neon (Postgres).
+App para controlar receitas e despesas, sozinho ou com a família, mesmo sem internet. Feito em Flutter,
+com banco de dados Neon (Postgres).
 
-| Modo noturno | Modo claro |
-| --- | --- |
-| ![Início no modo noturno](docs/telas/1_inicio_dark.png) | ![Início no modo claro](docs/telas/1_inicio_light.png) |
+[**Baixar para Android**](https://github.com/EricIkeda1/Gestao_Financeira_Inteligente/releases/latest)
+· [Site](https://gestaofinanceirainteligente.vercel.app)
+· [Privacidade](https://gestaofinanceirainteligente.vercel.app/privacidade)
+· [Termos de Uso](https://gestaofinanceirainteligente.vercel.app/termos)
+
+| Início | Modo noturno | Relatórios | Sem internet |
+| --- | --- | --- | --- |
+| <img src="docs/telas/1_inicio_light.png" width="200" alt="Tela Início no modo claro"> | <img src="docs/telas/1_inicio_dark.png" width="200" alt="Tela Início no modo noturno"> | <img src="docs/telas/4_relatorios_light.png" width="200" alt="Tela Relatórios"> | <img src="docs/telas/20_sem_internet_light.png" width="200" alt="Tela Início sem internet, com um lançamento para enviar"> |
 
 ## O que tem
 
-- **Início**: receitas, despesas e saldo do mês, atalhos e últimos movimentos.
-- **Adicionar e editar** receitas e despesas, com categoria, descrição, data e hora.
-- **Movimentos**: agrupados por dia, com busca e filtros por tipo, mês e categoria.
+Para todos:
+
+- **Início**: receitas, despesas e saldo do mês, atalhos, avisos e últimos movimentos.
+- **Lançamentos**: receitas e despesas com categoria, descrição, data e hora, agrupados por dia, com
+  busca e filtros por tipo, mês e categoria.
 - **Relatórios**: visão geral, gastos por categoria e evolução, por mês ou por ano.
-- **Opções**: categorias, moeda, data e hora, transferências entre contas, tema, cor, idioma, avisos,
-  planos, atualização e minha conta (nome, senha e exclusão).
-- **Carteiras**: separe os gastos e convide pessoas por código, como administrador, editor ou
-  leitura. O banco confere os limites do plano e as permissões.
-- **PRO**: telas de planos, pagamento e assinatura. O pagamento é por Pix, pelo Mercado Pago; o Google
-  Play ainda não foi ligado.
-- **Importar dados**: lê Excel (.xlsx), CSV, tabela colada, extrato em OFX e banco SQLite de outro
-  app (.sqlite, .db ou um backup em .zip). O app descobre as colunas, evita lançamentos repetidos e guarda um histórico que dá para desfazer.
-- **Relatórios avançados** (PRO): cada categoria comparada com o período anterior, com média, histórico
-  e os maiores lançamentos.
-- **Operações automáticas** (PRO): receitas e despesas que se repetem. Quem lança é o banco, quando o
-  app abre, inclusive o que venceu com ele fechado.
-- **Metas** (PRO): quanto juntar, até quando e quanto guardar por mês.
-- **Exportar dados** (PRO): a carteira inteira em Excel (.xlsx) ou SQLite, salva no aparelho ou enviada
-  para o Google Drive, e-mail, WhatsApp e outros apps do Android.
-- **Sem internet**: o app abre com a cópia guardada no celular, e dá para lançar, mudar e apagar. Quando a
-  conexão volta, tudo vai para o banco sozinho, mesmo com o app fechado, sem duplicar.
-- **Login** por e-mail e senha ou com o Google. Cada pessoa vê só as carteiras dela e as que foram compartilhadas.
+- **Sem internet**: dá para abrir o app, lançar, mudar e apagar. Tudo vai para o banco quando a conexão
+  volta ([como funciona](#sem-internet)).
+- **Importar dados**: Excel (.xlsx), CSV, tabela colada, extrato em OFX e banco SQLite de outro app
+  (.sqlite, .db ou backup em .zip). O app descobre as colunas, evita repetidos e guarda um histórico que
+  dá para desfazer.
+- **Contas e transferências**, categorias próprias, moeda, tema, cor e idioma (português e inglês).
+- **Login** por e-mail e senha ou com o Google. Cada pessoa vê só as carteiras dela e as que foram
+  compartilhadas com ela.
+
+Nos planos PRO, pagos por Pix:
+
+- **Várias carteiras** e, no PRO Família, convite por código para outras pessoas, como administrador,
+  editor ou leitura.
+- **Relatórios avançados**: cada categoria comparada com o período anterior, com média, histórico e os
+  maiores lançamentos.
+- **Operações automáticas**: receitas e despesas que se repetem. Quem lança é o banco, quando o app
+  abre, inclusive o que venceu com ele fechado.
+- **Metas**: quanto juntar, até quando e quanto guardar por mês.
+- **Exportar dados**: a carteira inteira em Excel (.xlsx) ou SQLite, salva no aparelho ou enviada para o
+  Google Drive, e-mail, WhatsApp e outros apps.
 
 ## Como rodar
 
@@ -42,7 +52,7 @@ flutter pub get
 flutter run -d chrome --web-port 5000
 ```
 
-Em um celular Android/iPhone conectado ou emulador:
+Em um celular conectado ou emulador:
 
 ```bash
 flutter run
@@ -57,10 +67,13 @@ flutter build apk --release
 O arquivo sai em `build/app/outputs/flutter-apk/app-release.apk`, assinado com a chave de testes do
 seu computador.
 
+O app é feito para Android. No navegador ele serve para desenvolver: o login com o Google, o modo sem
+internet e a atualização não funcionam lá.
+
 ### Atualização pelo próprio app
 
-A cada envio para a `main`, o GitHub confere o código, gera o APK e publica a versão em
-[Releases](https://github.com/EricIkeda1/Gestao_Financeira_Inteligente/releases). O app avisa no sino
+A cada envio para a `main` que muda o app, o GitHub confere o código, abre o APK em um celular virtual e
+publica a versão em [Releases](https://github.com/EricIkeda1/Gestao_Financeira_Inteligente/releases). O app avisa no sino
 e por notificação do Android (que confere a cada hora, mesmo com o app fechado, e pode ser desativada
 nela mesma ou em **Mais > Notificações**), e instala por **Mais > Atualização do app**. Só funciona no Android.
 
@@ -77,6 +90,22 @@ quem atualiza o app é a própria loja.
 
 No navegador, o login funciona em `localhost`. Para publicar o app em um site, adicione o endereço
 dele aos domínios confiáveis do Neon Auth.
+
+## Sem internet
+
+O app guarda no celular uma cópia da carteira aberta e uma fila do que foi lançado (`lib/dados/sem_internet.dart`).
+
+- Com conexão, o banco responde às telas, e a cópia busca só os meses que mudaram.
+- Sem conexão, as telas usam a cópia, com a fila por cima, e fazem as mesmas contas do banco.
+- Quando a conexão volta, a fila é enviada. Com o app fechado, quem acorda o envio é o Android
+  (`EnvioPendente.kt`).
+- O número de cada lançamento nasce no celular. Por isso, enviar de novo o que já tinha chegado não duplica.
+- O que o banco recusa não some: o app mostra, e a pessoa decide.
+- Os arquivos ficam na pasta particular do app, fora do backup do Android. Ao sair da conta, só fica o que
+  ainda não foi enviado.
+
+Categorias, transferências, metas, operações automáticas, relatórios avançados, importar, exportar e pagar
+precisam de internet.
 
 ## Banco de dados
 
@@ -111,6 +140,12 @@ variables > Actions**:
   tabela `interno.testadores`.
 - `MERCADOPAGO_TOKEN`: Access Token de produção. Com ele, o Pix passa a cobrar de verdade, de todos.
 
+## Login com o Google
+
+A pessoa escolhe a conta na janela do Android. O serviço em `servico/entrar` confere a escolha com o Google
+e devolve um código de uso único, que o app troca pela sessão. Ele também roda no Neon Functions, é
+publicado pelo GitHub com o secret `NEON_API_KEY` e não consegue ler as contas.
+
 ## Pastas
 
 | Pasta | Conteúdo |
@@ -123,9 +158,17 @@ variables > Actions**:
 | `banco` | Estrutura do banco |
 | `servico/pix` | Serviço de pagamentos por Pix |
 | `servico/entrar` | Serviço que confere a conta no login com o Google |
+| `android` | Notificações, atualização, exportação e envio com o app fechado |
+| `ferramentas` | Chave de assinatura e o teste no celular virtual |
+| `docs/telas` | Fotos das telas, feitas pelo GitHub |
 | `test` | Testes automáticos |
 
 ```bash
 flutter analyze
 flutter test
 ```
+
+## Licença
+
+Copyright © 2026-2027 Eric Ikeda. **Todos os direitos reservados.** O código está público só para consulta:
+não é permitido copiar, modificar, distribuir ou vender sem autorização por escrito. Veja [LICENSE](LICENSE).
