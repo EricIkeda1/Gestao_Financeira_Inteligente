@@ -159,7 +159,7 @@ class _Recusado extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             '$nome · ${f.comSinal(m.comSinal)} · ${f.diaEHora(m.quando)}',
@@ -175,8 +175,10 @@ class _Recusado extends StatelessWidget {
                 : explicarErro(context, erroDoEnvio(envio.erro)),
             style: TextStyle(color: context.cores.textoSuave),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          // Com letra grande, um botão fica embaixo do outro.
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
             children: [
               TextButton(
                 onPressed: () => repositorio.descartar(envio),
