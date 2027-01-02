@@ -126,7 +126,7 @@ class Banco {
     final nome = r.url.pathSegments.last;
     pedidos.add(nome);
     final corpo = r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body) as Map<String, dynamic>;
-    final Object? resposta = switch (nome) {
+    final resposta = switch (nome) {
       'abrir_app' => _abrir(corpo['p_carteira'] as String?),
       'copia_da_carteira' => _copia(corpo),
       'enviar_lancamentos' => [
