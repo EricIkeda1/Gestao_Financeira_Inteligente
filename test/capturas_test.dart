@@ -160,6 +160,22 @@ void main() {
       }
     });
 
+    testWidgets('captura sem internet $modo', (tester) async {
+      final repo = await abrirApp(tester, preferencias: {'tema': modo});
+      repo.semInternet = true;
+      await repo.salvarMovimento(
+        Movimento(
+          tipo: Tipo.despesa,
+          centavos: 1250,
+          descricao: 'Padaria',
+          quando: agoraFixo,
+          categoriaId: 'mercado',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await foto('20_sem_internet');
+    });
+
     testWidgets('captura do login $modo', (tester) async {
       await abrirApp(tester, preferencias: {'tema': modo}, logado: false);
       await foto('0_entrar');

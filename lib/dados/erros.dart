@@ -22,6 +22,7 @@ enum Falha {
   conviteInvalido,
   jaParticipa,
   semPermissao,
+  lancamentoApagado,
   desconhecida,
 }
 

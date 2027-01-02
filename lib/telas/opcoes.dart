@@ -296,15 +296,23 @@ class TelaOpcoes extends StatelessWidget {
 
   Future<void> _sair(BuildContext context) async {
     final sessao = context.sessao;
+    final guardados = context.repositorio.pendentes;
     final confirmou = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(context.t('Sair da conta?', 'Sign out?')),
         content: Text(
-          context.t(
-            'Seus lançamentos continuam salvos. É só entrar de novo.',
-            'Your entries stay saved. Just sign in again.',
-          ),
+          guardados == 0
+              ? context.t(
+                  'Seus lançamentos continuam salvos. É só entrar de novo.',
+                  'Your entries stay saved. Just sign in again.',
+                )
+              : context.t(
+                  'Há lançamentos que ainda não foram enviados ($guardados). Eles ficam neste '
+                      'celular e só vão para a sua conta quando você entrar de novo nele.',
+                  'Some entries were not synced yet ($guardados). They stay on this phone and '
+                      'only reach your account when you sign in here again.',
+                ),
         ),
         actions: [
           TextButton(

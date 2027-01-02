@@ -10,6 +10,7 @@ import 'package:gestao_financeira_inteligente/dados/modelos.dart';
 import 'package:gestao_financeira_inteligente/dados/pro.dart';
 import 'package:gestao_financeira_inteligente/dados/recursos_pro.dart';
 import 'package:gestao_financeira_inteligente/dados/repositorio.dart';
+import 'package:gestao_financeira_inteligente/dados/sem_internet.dart';
 import 'package:gestao_financeira_inteligente/dados/sessao.dart';
 import 'package:gestao_financeira_inteligente/exportacao/dados.dart';
 import 'package:gestao_financeira_inteligente/main.dart';
@@ -143,6 +144,34 @@ class RepositorioFalso extends Repositorio {
 
   final itens = <Movimento>[];
   Object? falharCom;
+
+  @override
+  bool semInternet = false;
+  final guardados = <String>{};
+  @override
+  int get pendentes => guardados.length;
+  @override
+  bool estaPendente(String? id) => guardados.contains(id);
+  @override
+  List<Envio> recusados = [];
+
+  @override
+  Future<void> reenviar(Envio envio) => descartar(envio);
+
+  @override
+  Future<void> descartar(Envio envio) async {
+    recusados = [...recusados]..remove(envio);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> sincronizar() async {
+    _verificar();
+    enviadosAgora = guardados.length;
+    guardados.clear();
+    semInternet = false;
+    notifyListeners();
+  }
 
   /// Quantas consultas as telas já fizeram.
   int buscas = 0;
@@ -313,16 +342,9 @@ class RepositorioFalso extends Repositorio {
   Future<void> salvarMovimento(Movimento m) async {
     _verificar();
     itens.removeWhere((i) => i.id == m.id);
-    itens.add(
-      Movimento(
-        id: m.id ?? 'novo${itens.length}',
-        tipo: m.tipo,
-        centavos: m.centavos,
-        descricao: m.descricao,
-        quando: m.quando,
-        categoriaId: m.categoriaId,
-      ),
-    );
+    final id = m.id ?? 'novo${itens.length}';
+    itens.add(m.comId(id));
+    if (semInternet) guardados.add(id);
     notifyListeners();
   }
 

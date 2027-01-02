@@ -7,6 +7,7 @@ import '../escopo.dart';
 import '../importacao/arquivo.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../widgets/faixa_de_envio.dart';
 import '../widgets/transicoes.dart';
 import 'atualizacao.dart';
 import 'conferir_planilha.dart';
@@ -144,6 +145,23 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
   void _aoMudar() {
     _comemorarPlano();
     _contarLancadas();
+    _contarEnviados();
+  }
+
+  /// A internet voltou e o que estava no celular chegou ao banco.
+  void _contarEnviados() {
+    final quantos = _repositorio?.enviadosAgora ?? 0;
+    if (!mounted || quantos == 0) return;
+    _repositorio?.enviadosAgora = 0;
+    avisar(
+      context,
+      quantos == 1
+          ? context.t('1 lançamento guardado foi enviado.', '1 saved entry was synced.')
+          : context.t(
+              '$quantos lançamentos guardados foram enviados.',
+              '$quantos saved entries were synced.',
+            ),
+    );
   }
 
   /// Avisa que as operações automáticas do dia entraram.
@@ -208,11 +226,17 @@ class _CascaState extends State<Casca> with WidgetsBindingObserver {
               const SizedBox(),
           ],
         ),
-        bottomNavigationBar: _BarraInferior(
-          aba: _aba,
-          aoEscolher: _irPara,
-          aoAdicionar: () => _escolherLancamento(context),
-          aoAbrirMais: _abrirMais,
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const FaixaDeEnvio(),
+            _BarraInferior(
+              aba: _aba,
+              aoEscolher: _irPara,
+              aoAdicionar: () => _escolherLancamento(context),
+              aoAbrirMais: _abrirMais,
+            ),
+          ],
         ),
       ),
     );

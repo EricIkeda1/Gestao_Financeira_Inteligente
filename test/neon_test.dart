@@ -491,9 +491,7 @@ void main() {
 
     test('abre com uma consulta só, e grava na carteira aberta', () async {
       final (repo, pedidos) = await criar(
-        (r) => r.method == 'POST' && r.url.path.endsWith('/movimentos')
-            ? http.Response('', 201)
-            : null,
+        (r) => r.url.path.endsWith('/enviar_lancamentos') ? _json(['']) : null,
       );
       await Future.wait([
         repo.movimentos(const FiltroMovimentos()),
@@ -518,13 +516,18 @@ void main() {
         ),
       );
       expect(jsonDecode(pedidos.last.body), {
-        'tipo': 'receita',
-        'valor': '1863.05',
-        'descricao': 'Notebook',
-        'categoria_id': 'k1',
-        'data_hora': '2025-11-23T12:29:00',
-        'conta_id': 'c1',
-        'carteira_id': 'w1',
+        'p_itens': [
+          {
+            'acao': 'criar',
+            'id': matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')),
+            'tipo': 'receita',
+            'valor': '1863.05',
+            'descricao': 'Notebook',
+            'categoria_id': 'k1',
+            'data_hora': '2025-11-23T12:29:00',
+            'carteira_id': 'w1',
+          },
+        ],
       });
       expect(pedidos.last.headers['Authorization'], startsWith('Bearer '));
     });

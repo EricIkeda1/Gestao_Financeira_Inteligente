@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show IOException;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -568,6 +569,9 @@ Future<http.Response> _tentar(Future<http.Response> Function() chamada) async {
     throw const ErroApp(Falha.semConexao, 'tempo esgotado');
   } on http.ClientException catch (e) {
     throw ErroApp(Falha.semConexao, e.message);
+  } on IOException catch (e) {
+    // Um Wi-Fi que pede login no navegador quebra a conexão segura.
+    throw ErroApp(Falha.semConexao, '$e');
   }
 }
 

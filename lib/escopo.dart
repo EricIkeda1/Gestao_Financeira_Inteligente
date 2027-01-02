@@ -132,6 +132,10 @@ String explicarErro(BuildContext context, Object erro) {
       'Você não tem permissão para fazer isso.',
       'You do not have permission to do that.',
     ),
+    Falha.lancamentoApagado => context.t(
+      'Este lançamento foi apagado em outro aparelho.',
+      'This entry was deleted on another device.',
+    ),
     Falha.desconhecida => context.t(
       'Algo deu errado. Tente de novo.',
       'Something went wrong. Try again.',

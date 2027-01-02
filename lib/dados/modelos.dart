@@ -70,12 +70,29 @@ class Movimento {
     categoriaId: j['categoria_id'] as String?,
   );
 
+  /// Quando só o id importa, como ao apagar.
+  Movimento.soId(String this.id)
+    : tipo = Tipo.despesa,
+      centavos = 0,
+      descricao = '',
+      quando = DateTime(2000),
+      categoriaId = null;
+
   final String? id;
   final Tipo tipo;
   final int centavos;
   final String descricao;
   final DateTime quando;
   final String? categoriaId;
+
+  Movimento comId(String id) => Movimento(
+    id: id,
+    tipo: tipo,
+    centavos: centavos,
+    descricao: descricao,
+    quando: quando,
+    categoriaId: categoriaId,
+  );
 
   int get comSinal => tipo == Tipo.receita ? centavos : -centavos;
 

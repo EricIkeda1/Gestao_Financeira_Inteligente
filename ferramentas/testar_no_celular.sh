@@ -152,3 +152,35 @@ for _ in $(seq 30); do
 done
 adb logcat -d -s flutter | grep -qE "JANELA (fechada|ErroApp|Timeout)" || falhar "a janela do Google não respondeu"
 aberto "a janela do Google respondeu"
+
+# Lançado sem internet: com o app fechado, o envio roda quando ela volta.
+esperar_envio() {
+  for _ in $(seq "${2:-30}"); do
+    if adb logcat -d -s flutter | grep "ENVIO $1"; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+esperar_envio "guardado pão null" || falhar "a cópia não foi guardada no celular"
+adb shell svc wifi disable
+adb shell svc data disable
+esperar_envio agendado || falhar "o envio não foi agendado"
+sleep 5
+if esperar_envio "sem tela" 1; then
+  echo "aviso: a internet do celular virtual não desligou a tempo"
+else
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+  adb shell am kill "$app"
+  sleep 2
+  if adb shell pidof "$app" > /dev/null; then echo "aviso: o app continuou na memória"; fi
+  adb shell svc wifi enable
+  adb shell svc data enable
+  if ! esperar_envio "sem tela pão" 45; then
+    echo "o Android ainda não rodou sozinho; pedindo"
+    adb shell cmd jobscheduler run -f "$app" 2 || falhar "o envio não estava na agenda"
+    esperar_envio "sem tela pão" || falhar "o envio com o app fechado não rodou"
+  fi
+  adb logcat -d -s EnvioPendente | grep -q "tudo enviado" || falhar "o envio não terminou"
+  echo "ok: o envio com o app fechado"
+fi

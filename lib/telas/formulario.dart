@@ -51,7 +51,15 @@ class _TelaFormularioState extends State<TelaFormulario> {
     try {
       await acao();
       if (!mounted) return;
-      avisar(context, sucesso);
+      avisar(
+        context,
+        context.repositorio.semInternet
+            ? context.t(
+                'Guardado no celular. Vai para a sua conta quando a internet voltar.',
+                'Saved on this phone. It will sync when you are back online.',
+              )
+            : sucesso,
+      );
       Navigator.pop(context);
     } catch (erro) {
       if (!mounted) return;

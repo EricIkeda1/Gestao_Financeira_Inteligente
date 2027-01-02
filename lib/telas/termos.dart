@@ -143,11 +143,14 @@ List<(String, String)> _privacidade(BuildContext context) => [
       'No banco de dados da empresa Neon, em servidores em São Paulo. O login com o '
           'Google é conferido por um serviço nos Estados Unidos. Os pagamentos passam por outro, '
           'também lá, e pelo Mercado Pago, que recebe seu e-mail e o valor. O app recebe só a '
-          'confirmação, sem os dados do seu banco.',
+          'confirmação, sem os dados do seu banco. Uma cópia dos seus lançamentos fica no seu '
+          'celular, para o app funcionar sem internet, e some quando você sai da conta. Só o que '
+          'ainda não foi enviado continua nele.',
       'In a database run by Neon, on servers in São Paulo. Google sign-in is checked by a '
           'service in the United States. Payments go through another one there and Mercado Pago, '
           'which receives your email and the amount. The app only receives the confirmation, '
-          'without your bank details.',
+          'without your bank details. A copy of your entries stays on your phone so the app works '
+          'offline, and is removed when you sign out. Only what was not synced yet remains.',
     ),
   ),
   (

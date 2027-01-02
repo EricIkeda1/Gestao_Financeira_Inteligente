@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'avisos.dart';
 import 'dados/atualizacao.dart';
 import 'dados/repositorio.dart';
+import 'dados/sem_internet.dart';
 import 'dados/sessao.dart';
 import 'escopo.dart';
 import 'preferencias.dart';
@@ -22,9 +24,33 @@ Future<void> main() async {
     sessao,
     carteiraSalva: () => preferencias.carteira,
     aoTrocarCarteira: (id) => preferencias.carteira = id,
+    guarda: kIsWeb ? null : GuardaNoAparelho(),
+    aoGuardar: agendarEnvio,
   );
+  aoVoltarInternet(() async {
+    await repositorio.sincronizar();
+    return repositorio.pendentes > 0;
+  });
   await sessao.iniciar();
   runApp(AppFinanceiro(preferencias: preferencias, sessao: sessao, repositorio: repositorio));
+}
+
+/// O Android chama quando a internet volta e o app está fechado (`EnvioPendente.kt`).
+/// Não há tela: só envia o que ficou guardado.
+@pragma('vm:entry-point')
+Future<void> enviarPendentes() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  var falta = true;
+  try {
+    final sessao = Sessao();
+    final repositorio = RepositorioNeon(sessao, guarda: GuardaNoAparelho());
+    await sessao.iniciar();
+    // Sem ninguém logado, a fila espera a pessoa entrar de novo.
+    falta = sessao.estado == EstadoSessao.dentro && await repositorio.enviarGuardados();
+  } catch (erro) {
+    debugPrint('Envio não terminou: $erro');
+  }
+  await terminarEnvio(falta: falta);
 }
 
 class AppFinanceiro extends StatefulWidget {

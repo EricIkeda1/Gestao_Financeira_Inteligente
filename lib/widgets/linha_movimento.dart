@@ -69,9 +69,23 @@ class LinhaMovimento extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    resumida ? f.diaEHora(movimento.quando) : f.hora(movimento.quando),
-                    style: suave,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (context.repositorio.estaPendente(movimento.id)) ...[
+                        Icon(
+                          Icons.cloud_upload_outlined,
+                          size: 15,
+                          color: c.textoSuave,
+                          semanticLabel: context.t('Falta enviar', 'Not synced yet'),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(
+                        resumida ? f.diaEHora(movimento.quando) : f.hora(movimento.quando),
+                        style: suave,
+                      ),
+                    ],
                   ),
                 ],
               ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -10,6 +11,7 @@ import 'erros.dart';
 import 'modelos.dart';
 import 'pro.dart';
 import 'recursos_pro.dart';
+import 'sem_internet.dart';
 import 'sessao.dart';
 
 /// Tudo o que as telas precisam ler e gravar. Avisa quem escuta sempre que os
@@ -163,6 +165,25 @@ abstract class Repositorio extends ChangeNotifier {
   Future<void> excluirUsuario();
 
   void atualizar() => notifyListeners();
+
+  // Sem internet, as telas mostram a cópia do aparelho, e o que for lançado espera
+  // numa fila.
+  bool get semInternet => false;
+
+  /// O que ainda não chegou ao banco.
+  int get pendentes => 0;
+  bool estaPendente(String? id) => false;
+
+  /// Quantos acabaram de ser enviados e ainda não foram contados para a pessoa.
+  int enviadosAgora = 0;
+
+  /// O que o banco não aceitou. Fica guardado até a pessoa decidir.
+  List<Envio> get recusados => const [];
+  Future<void> reenviar(Envio envio) async {}
+  Future<void> descartar(Envio envio) async {}
+
+  /// Envia a fila e volta a usar o banco. Falha se ainda não houver internet.
+  Future<void> sincronizar() async {}
 }
 
 /// Fala com o Postgres pela Neon Data API (REST no padrão PostgREST).
@@ -174,6 +195,10 @@ class RepositorioNeon extends Repositorio {
     this.urlPagamentos = pagamentosUrl,
     this.carteiraSalva,
     this.aoTrocarCarteira,
+    this.guarda,
+    this.aoGuardar,
+    this.paciencia = const Duration(seconds: 10),
+    this.intervalo = const Duration(seconds: 20),
   }) : _http = cliente ?? http.Client() {
     _sessao.addListener(_aoMudarSessao);
   }
@@ -187,12 +212,23 @@ class RepositorioNeon extends Repositorio {
   final String? Function()? carteiraSalva;
   final void Function(String id)? aoTrocarCarteira;
 
+  /// Nula onde o app não funciona sem internet, como no navegador.
+  final Guarda? guarda;
+
+  /// Entrou alguma coisa na fila.
+  final void Function()? aoGuardar;
+
+  /// Quanto esperar pelo banco quando há uma cópia para mostrar no lugar.
+  final Duration paciencia;
+
+  /// De quanto em quanto tempo conferir se a internet voltou.
+  final Duration intervalo;
+
   List<Categoria> _categorias = const [];
   List<Carteira> _carteiras = const [];
   List<Plano> _planos = const [];
   Assinatura? _assinatura;
   String? _carteiraId;
-  String? _contaPrincipal;
   Future<void>? _preparo;
   String _usuario = '';
 
@@ -215,26 +251,37 @@ class RepositorioNeon extends Repositorio {
   String get _filtroDaCarteira => 'eq.$_carteiraId';
 
   void _aoMudarSessao() {
+    // Sem ninguém logado, só fica no aparelho o que ainda não foi enviado.
+    if (_sessao.estado == EstadoSessao.fora) guarda?.limpar('copia_').ignore();
     if (_sessao.email == _usuario) return;
     _usuario = _sessao.email;
+    _relogio?.cancel();
+    _copia = null;
+    _vista = null;
+    _fila = const [];
+    _recusados = const [];
+    _semInternet = false;
+    enviadosAgora = 0;
+    _sincronia = null;
+    _envio = null;
     _categorias = const [];
     _carteiras = const [];
     _assinatura = null;
     planoDevolvido = false;
     _carteiraId = null;
-    _contaPrincipal = null;
     _preparo = null;
   }
 
   @override
   void dispose() {
     _sessao.removeListener(_aoMudarSessao);
+    _relogio?.cancel();
     super.dispose();
   }
 
   /// Garante que a carteira esteja aberta antes de qualquer consulta.
   Future<void> _pronto() {
-    final preparo = _preparo ??= _abrir(carteiraSalva?.call());
+    final preparo = _preparo ??= _comecar();
     return preparo.onError((Object erro, StackTrace pilha) {
       if (identical(_preparo, preparo)) _preparo = null;
       Error.throwWithStackTrace(erro, pilha);
@@ -246,7 +293,7 @@ class RepositorioNeon extends Repositorio {
 
   /// Uma única chamada traz tudo o que o app precisa para abrir. No primeiro
   /// acesso, o banco cria a carteira e as categorias iniciais.
-  Future<void> _abrir(String? id) async {
+  Future<void> _abrirNoServidor(String? id) async {
     final usuario = _usuario;
     final pedido = ++_ultimoPedido;
     final resposta = await _chamar('POST', '/rpc/abrir_app', corpo: {'p_carteira': id});
@@ -255,6 +302,17 @@ class RepositorioNeon extends Repositorio {
     if (pedido < _pedidoAplicado) return;
     _pedidoAplicado = pedido;
     final corpo = jsonDecode(utf8.decode(resposta.bodyBytes)) as Map<String, dynamic>;
+    _mostrar(corpo);
+    // O banco avisa uma vez só, na primeira abertura.
+    if (corpo['plano_devolvido'] == true) planoDevolvido = true;
+    await _guardarAbertura(corpo);
+    final proxima = corpo['proxima_automatica'] as String?;
+    if (proxima != null && proxima.compareTo(dataIso(DateTime.now())) <= 0) {
+      await _lancarAutomaticas();
+    }
+  }
+
+  void _mostrar(Map<String, dynamic> corpo) {
     List<T> ler<T>(String campo, T Function(Map<String, dynamic>) deJson) => [
       for (final item in corpo[campo] as List) deJson(item as Map<String, dynamic>),
     ];
@@ -263,15 +321,8 @@ class RepositorioNeon extends Repositorio {
     _planos = ler('planos', Plano.deJson);
     final assinatura = corpo['assinatura'] as Map<String, dynamic>?;
     _assinatura = assinatura == null ? null : Assinatura.deJson(assinatura);
-    // O banco avisa uma vez só, na primeira abertura.
-    if (corpo['plano_devolvido'] == true) planoDevolvido = true;
-    _contaPrincipal = corpo['conta_principal'] as String;
     _carteiraId = corpo['atual'] as String;
     aoTrocarCarteira?.call(_carteiraId!);
-    final proxima = corpo['proxima_automatica'] as String?;
-    if (proxima != null && proxima.compareTo(dataIso(DateTime.now())) <= 0) {
-      await _lancarAutomaticas();
-    }
   }
 
   /// O que venceu vira lançamento. Se falhar, fica para a próxima abertura.
@@ -293,6 +344,7 @@ class RepositorioNeon extends Repositorio {
 
   @override
   Future<void> recarregar() async {
+    if (_semInternet) return sincronizar();
     await _abrir(_carteiraId ?? carteiraSalva?.call());
     _preparo = Future.value();
     notifyListeners();
@@ -421,6 +473,8 @@ class RepositorioNeon extends Repositorio {
       'order': 'nome.asc',
     });
     _categorias = [for (final l in linhas) Categoria.deJson(l)];
+    _copia?.abertura['categorias'] = linhas;
+    _copiar().ignore();
   }
 
   @override
@@ -430,30 +484,28 @@ class RepositorioNeon extends Repositorio {
   }
 
   @override
-  Future<List<ResumoMes>> evolucao(DateTime ate, int meses) async {
-    await _pronto();
+  Future<List<ResumoMes>> evolucao(DateTime ate, int meses) => _ler(() async {
     final linhas = await _rpc('resumo_mensal', {
       'p_ate': dataIso(ate),
       'p_meses': meses,
       'p_carteira': _carteiraId!,
     });
     return [for (final l in linhas) ResumoMes.deJson(l)];
-  }
+  }, (lista) => resumoPorMes(lista, ate, meses));
 
   @override
-  Future<List<ResumoMes>> evolucaoAnual(int ate, int anos) async {
-    await _pronto();
+  Future<List<ResumoMes>> evolucaoAnual(int ate, int anos) => _ler(() async {
     final linhas = await _rpc('resumo_anual', {
       'p_ate': ate,
       'p_anos': anos,
       'p_carteira': _carteiraId!,
     });
     return [for (final l in linhas) ResumoMes.deJson(l)];
-  }
+  }, (lista) => resumoPorAno(lista, ate, anos));
 
   @override
-  Future<List<TotalCategoria>> porCategoria(DateTime mes, Tipo tipo, {int meses = 1}) async {
-    await _pronto();
+  Future<List<TotalCategoria>> porCategoria(DateTime mes, Tipo tipo, {int meses = 1}) =>
+      _ler(() async {
     final linhas = await _rpc('resumo_categorias', {
       'p_mes': dataIso(mes),
       'p_tipo': tipo.name,
@@ -461,15 +513,14 @@ class RepositorioNeon extends Repositorio {
       'p_meses': meses,
     });
     return [for (final l in linhas) TotalCategoria.deJson(l)];
-  }
+  }, (lista) => totaisPorCategoria(lista, _categorias, mes, tipo, meses));
 
   @override
   Future<List<Movimento>> movimentos(
     FiltroMovimentos filtro, {
     int limite = 50,
     int pular = 0,
-  }) async {
-    await _pronto();
+  }) => _ler(() async {
     final linhas = await _lista(
       '/movimentos',
       {
@@ -478,25 +529,33 @@ class RepositorioNeon extends Repositorio {
       },
     );
     return [for (final l in linhas) Movimento.deJson(l)];
-  }
+  }, (lista) => filtrarMovimentos(lista, _categorias, filtro).skip(pular).take(limite).toList());
 
   @override
   Future<void> salvarMovimento(Movimento m) async {
     await _pronto();
-    if (m.id == null) {
-      await _chamar('POST', '/movimentos', corpo: {
-        ...m.paraJson(),
-        'conta_id': _contaPrincipal,
-        'carteira_id': _carteiraId,
-      });
-    } else {
-      await _chamar('PATCH', '/movimentos', consulta: {'id': 'eq.${m.id}'}, corpo: m.paraJson());
-    }
-    notifyListeners();
+    final novo = m.id == null;
+    await _registrar(
+      Envio(
+        acao: novo ? Acao.criar : Acao.mudar,
+        carteiraId: _carteiraId!,
+        movimento: novo ? m.comId(novoUuidEmOrdem(DateTime.now())) : m,
+      ),
+    );
   }
 
   @override
-  Future<void> excluirMovimento(String id) => _excluir('/movimentos', id);
+  Future<void> excluirMovimento(String id) async {
+    await _pronto();
+    final achado = _vista?.where((m) => m.id == id).firstOrNull ?? _copia?.movimento(id);
+    await _registrar(
+      Envio(
+        acao: Acao.apagar,
+        carteiraId: _carteiraId!,
+        movimento: achado ?? Movimento.soId(id),
+      ),
+    );
+  }
 
   /// O máximo que o banco aceita por vez.
   static const _itensPorVez = 5000;
@@ -577,7 +636,10 @@ class RepositorioNeon extends Repositorio {
   }
 
   @override
-  Future<void> desfazerImportacao(String id) => _excluir('/importacoes', id);
+  Future<void> desfazerImportacao(String id) async {
+    await _excluir('/importacoes', id);
+    _copiar().ignore();
+  }
 
   @override
   Future<void> salvarCategoria({
@@ -829,6 +891,326 @@ class RepositorioNeon extends Repositorio {
   @override
   Future<void> excluirUsuario() async {
     await _chamar('POST', '/rpc/excluir_minha_conta', corpo: const {});
+    guarda?.gravar(_nomeDaFila, null).ignore();
+  }
+
+  // Sem internet -------------------------------------------------------------
+
+  Copia? _copia;
+  List<Envio> _fila = const [];
+  List<Envio> _recusados = const [];
+  bool _semInternet = false;
+  Timer? _relogio;
+  Future<void>? _sincronia;
+  Future<void>? _envio;
+
+  /// A cópia com a fila por cima, calculada quando alguém precisa.
+  List<Movimento>? _vista;
+
+  @override
+  bool get semInternet => _semInternet;
+  @override
+  int get pendentes => _fila.length;
+  @override
+  bool estaPendente(String? id) => _fila.any((e) => e.id == id);
+  @override
+  List<Envio> get recusados => _recusados;
+
+  String get _pessoa => base64Url.encode(utf8.encode(_usuario)).replaceAll('=', '');
+  String get _nomeDaFila => 'fila_$_pessoa';
+  String _nomeDaCopia(String carteira) => 'copia_${_pessoa}_$carteira';
+
+  /// Primeira abertura: o que ficou na fila vai antes de ler qualquer coisa.
+  Future<void> _comecar() async {
+    final salva = carteiraSalva?.call();
+    if (guarda != null) {
+      await _lerFila();
+      if (salva != null) _copia = await _lerCopia(salva);
+      try {
+        await _comPaciencia(_enviarFila);
+      } on ErroApp catch (erro) {
+        if (erro.falha == Falha.sessaoExpirada) rethrow;
+        _agendar();
+        // As telas precisam mostrar o que ainda não foi enviado.
+        if (await _abrirCopia(salva)) return;
+      }
+    }
+    await _abrir(salva);
+  }
+
+  Future<void> _abrir(String? id) async {
+    if (_semInternet) {
+      if (await _abrirCopia(id)) return;
+      // Sem cópia desta carteira, só dá para abrir se a internet tiver voltado.
+      await sincronizar();
+    }
+    try {
+      await _comPaciencia(() => _abrirNoServidor(id));
+    } on ErroApp catch (erro) {
+      if (erro.falha != Falha.semConexao || !await _abrirCopia(id)) rethrow;
+    }
+  }
+
+  /// Passa a usar o aparelho. Falso se esta carteira ainda não tem cópia.
+  Future<bool> _abrirCopia(String? id) async {
+    if (guarda == null || id == null) return false;
+    final copia = _copia?.carteiraId == id ? _copia : await _lerCopia(id);
+    if (copia == null || !copia.completa) return false;
+    final mudou = !_semInternet;
+    _copia = copia;
+    _vista = null;
+    _semInternet = true;
+    _pedidoAplicado = ++_ultimoPedido;
+    _mostrar(copia.abertura);
+    // O plano pode ter acabado depois que a cópia foi feita.
+    if (_assinatura?.validaAte.isBefore(DateTime.now()) ?? false) _assinatura = null;
+    _agendar();
+    if (mudou) notifyListeners();
+    return true;
+  }
+
+  /// Com uma cópia pronta, não vale esperar muito por uma conexão ruim.
+  Future<T> _comPaciencia<T>(Future<T> Function() acao) => _copia?.completa ?? false
+      ? acao().timeout(
+          paciencia,
+          onTimeout: () => throw const ErroApp(Falha.semConexao, 'demorou'),
+        )
+      : acao();
+
+  Future<T> _ler<T>(
+    Future<T> Function() noBanco,
+    T Function(List<Movimento> lista) noAparelho,
+  ) async {
+    await _pronto();
+    if (!_semInternet) {
+      try {
+        return await _comPaciencia(noBanco);
+      } on ErroApp catch (erro) {
+        if (erro.falha != Falha.semConexao || !await _abrirCopia(_carteiraId)) rethrow;
+      }
+    }
+    return noAparelho(_vista ??= _copia!.comFila(_fila));
+  }
+
+  /// Manda a mudança para o banco ou, sem internet, para a fila.
+  Future<void> _registrar(Envio envio) async {
+    if (!_semInternet) {
+      try {
+        final erro = (await _comPaciencia(() => _enviar([envio]))).single;
+        if (erro.isNotEmpty) throw erroDoEnvio(erro);
+        await _aplicarNaCopia([envio]);
+        notifyListeners();
+        return;
+      } on ErroApp catch (erro) {
+        // Talvez tenha chegado e só a resposta se perdeu. O id é o mesmo, então
+        // enviar de novo não duplica.
+        if (erro.falha != Falha.semConexao || !await _abrirCopia(_carteiraId)) rethrow;
+      }
+    }
+    final antes = _fila;
+    _fila = juntarNaFila(_fila, envio);
+    try {
+      await _gravarFila();
+    } catch (_) {
+      // Não coube no aparelho: melhor avisar do que dizer que salvou.
+      _fila = antes;
+      rethrow;
+    }
+    _vista = null;
+    aoGuardar?.call();
+    _agendar();
+    notifyListeners();
+  }
+
+  /// Um texto por item: vazio se deu certo, ou o código do erro.
+  Future<List<String>> _enviar(List<Envio> envios) async {
+    final resposta = await _chamar(
+      'POST',
+      '/rpc/enviar_lancamentos',
+      corpo: {
+        'p_itens': [for (final e in envios) e.paraJson()],
+      },
+    );
+    return (jsonDecode(resposta.body) as List).cast();
+  }
+
+  /// Um envio por vez: o que demorou demais pode ainda estar a caminho.
+  Future<void> _enviarFila() => _envio ??= _enviarTudo().whenComplete(() => _envio = null);
+
+  Future<void> _enviarTudo() async {
+    while (_fila.isNotEmpty) {
+      final usuario = _usuario;
+      final parte = _fila.take(200).toList();
+      final erros = await _enviar(parte);
+      if (usuario != _usuario) throw const ErroApp(Falha.sessaoExpirada);
+      final aceitos = [
+        for (final (i, e) in parte.indexed)
+          if (erros[i].isEmpty) e,
+      ];
+      await _aplicarNaCopia(aceitos);
+      if (usuario != _usuario) throw const ErroApp(Falha.sessaoExpirada);
+      // Quem foi mudado durante o envio continua na fila, com a versão nova.
+      _fila = [
+        for (final e in _fila)
+          if (!parte.contains(e)) e,
+      ];
+      _recusados = [
+        ..._recusados,
+        for (final (i, e) in parte.indexed)
+          if (erros[i].isNotEmpty) e.com(erro: erros[i]),
+      ];
+      _vista = null;
+      enviadosAgora += aceitos.length;
+      await _gravarFila();
+    }
+  }
+
+  @override
+  Future<void> sincronizar() =>
+      _sincronia ??= _sincronizar().whenComplete(() => _sincronia = null);
+
+  Future<void> _sincronizar() async {
+    if (guarda == null) return recarregar();
+    _relogio?.cancel();
+    final usuario = _usuario;
+    try {
+      do {
+        await _enviarFila();
+        if (_semInternet) await _abrirNoServidor(_carteiraId);
+        // Algo pode ter sido lançado enquanto a carteira abria.
+      } while (_fila.isNotEmpty);
+      _semInternet = false;
+      _preparo = Future.value();
+      notifyListeners();
+    } catch (_) {
+      if (usuario == _usuario) _agendar();
+      rethrow;
+    }
+  }
+
+  /// Com o app fechado (`enviarPendentes` em `main.dart`). Diz se ainda falta algo.
+  Future<bool> enviarGuardados() async {
+    await _lerFila();
+    await _enviarFila();
+    return _fila.isNotEmpty;
+  }
+
+  void _agendar() {
+    _relogio?.cancel();
+    if (!_semInternet && _fila.isEmpty) return;
+    _relogio = Timer(intervalo, () => sincronizar().ignore());
+  }
+
+  @override
+  Future<void> reenviar(Envio envio) async {
+    _recusados = [
+      for (final e in _recusados)
+        if (e != envio) e,
+    ];
+    // Apagado em outro aparelho: lança de novo.
+    _fila = juntarNaFila(_fila, envio.com(acao: envio.sumiu ? Acao.criar : null));
+    _vista = null;
+    await _gravarFila();
+    notifyListeners();
+    await sincronizar();
+  }
+
+  @override
+  Future<void> descartar(Envio envio) async {
+    _recusados = [
+      for (final e in _recusados)
+        if (e != envio) e,
+    ];
+    await _gravarFila();
+    notifyListeners();
+  }
+
+  Future<void> _lerFila() async {
+    final texto = await guarda!.ler(_nomeDaFila).onError((_, _) => null);
+    if (texto == null) return;
+    final corpo = jsonDecode(texto) as Map<String, dynamic>;
+    List<Envio> lista(String campo) => [
+      for (final e in corpo[campo] as List) Envio.deJson(e as Map<String, dynamic>),
+    ];
+    _fila = lista('fila');
+    _recusados = lista('recusados');
+  }
+
+  Future<void> _gravarFila() async {
+    await guarda?.gravar(
+      _nomeDaFila,
+      _fila.isEmpty && _recusados.isEmpty
+          ? null
+          : jsonEncode({
+              'fila': [for (final e in _fila) e.paraJson()],
+              'recusados': [for (final e in _recusados) e.paraJson()],
+            }),
+    );
+  }
+
+  Future<Copia?> _lerCopia(String carteira) async {
+    try {
+      final texto = await guarda!.ler(_nomeDaCopia(carteira));
+      return texto == null ? null : Copia.deJson(jsonDecode(texto) as Map<String, dynamic>);
+    } catch (erro) {
+      // Ilegível: a próxima abertura com internet faz outra.
+      debugPrint('Cópia descartada: $erro');
+      return null;
+    }
+  }
+
+  Future<void> _gravarCopia(Copia copia) async {
+    try {
+      await guarda?.gravar(_nomeDaCopia(copia.carteiraId), jsonEncode(copia.paraJson()));
+    } catch (erro) {
+      debugPrint('Cópia não gravada: $erro');
+    }
+  }
+
+  Future<void> _guardarAbertura(Map<String, dynamic> corpo) async {
+    if (guarda == null) return;
+    final carteira = _carteiraId!;
+    if (_copia?.carteiraId != carteira) {
+      final usuario = _usuario;
+      final copia = await _lerCopia(carteira) ?? Copia(carteiraId: carteira, abertura: corpo);
+      if (usuario != _usuario || carteira != _carteiraId) return;
+      _copia = copia;
+      _vista = null;
+    }
+    _copia!.abertura = {...corpo}..remove('plano_devolvido');
+    _copiar().ignore();
+  }
+
+  /// O banco já aceitou: a cópia acompanha, para continuar certa sem internet.
+  Future<void> _aplicarNaCopia(List<Envio> envios) async {
+    if (guarda == null) return;
+    for (final carteira in {for (final e in envios) e.carteiraId}) {
+      final copia = _copia?.carteiraId == carteira ? _copia : await _lerCopia(carteira);
+      if (copia == null) continue;
+      envios.where((e) => e.carteiraId == carteira).forEach(copia.aplicar);
+      _vista = null;
+      await _gravarCopia(copia);
+    }
+  }
+
+  /// Traz para o aparelho só os meses que mudaram no banco.
+  Future<void> _copiar() async {
+    final copia = _copia;
+    if (copia == null) return;
+    var falta = true;
+    while (falta) {
+      final versao = copia.versao;
+      final corpo = await _objeto('copia_da_carteira', {
+        'p_carteira': copia.carteiraId,
+        'p_sinais': copia.sinais,
+      });
+      if (!identical(copia, _copia)) return;
+      // Mexeram na carteira enquanto a resposta vinha: ela já está velha.
+      if (copia.versao == versao) falta = copia.juntar(corpo);
+    }
+    copia.completa = true;
+    _vista = null;
+    await _gravarCopia(copia);
   }
 
   Future<void> _excluir(String caminho, String id) async {
@@ -874,7 +1256,11 @@ class RepositorioNeon extends Repositorio {
 
     var resposta = await enviar(renovar: false);
     if (resposta.statusCode == 401) resposta = await enviar(renovar: true);
-    if (resposta.statusCode >= 200 && resposta.statusCode < 300) return resposta;
+    if (resposta.statusCode >= 200 && resposta.statusCode < 300) {
+      // A internet voltou antes da próxima conferência.
+      if (_semInternet && _sincronia == null) sincronizar().ignore();
+      return resposta;
+    }
     throw _erroDe(resposta);
   }
 
@@ -918,6 +1304,14 @@ String novoUuid([math.Random? sorteio]) {
   final h = [for (final n in b) n.toRadixString(16).padLeft(2, '0')].join();
   return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
       '${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+/// Aleatório, mas os mais novos ficam depois dos antigos (UUID v7), como os que o
+/// banco cria. É o desempate de lançamentos feitos no mesmo minuto.
+@visibleForTesting
+String novoUuidEmOrdem(DateTime agora) {
+  final tempo = agora.millisecondsSinceEpoch.toRadixString(16).padLeft(12, '0');
+  return '${tempo.substring(0, 8)}-${tempo.substring(8)}-7${novoUuid().substring(15)}';
 }
 
 /// Monta os filtros da Data API para a lista de movimentos.

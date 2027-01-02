@@ -3,8 +3,19 @@
 import 'package:flutter/widgets.dart';
 import 'package:gestao_financeira_inteligente/dados/google.dart';
 import 'package:gestao_financeira_inteligente/dados/modelos.dart';
+import 'package:gestao_financeira_inteligente/dados/sem_internet.dart';
 import 'package:gestao_financeira_inteligente/exportacao/dados.dart';
 import 'package:gestao_financeira_inteligente/exportacao/entrega.dart';
+
+/// O Android chama quando a internet volta, com o app fechado. Aqui só confere se o
+/// que foi guardado chega até esta parte.
+@pragma('vm:entry-point')
+Future<void> enviarPendentes() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final texto = await GuardaNoAparelho().ler('fila_teste');
+  debugPrint('ENVIO sem tela $texto');
+  await terminarEnvio(falta: false);
+}
 
 Future<void> main() async {
   runApp(const ColoredBox(color: Color(0xFF5B3FA8)));
@@ -59,6 +70,12 @@ Future<void> main() async {
     debugPrint('EXPORTAR direto ${destino.name}');
   }
   debugPrint('EXPORTAR fim');
+  // O script fecha o app, liga a internet e espera `enviarPendentes` rodar.
+  final guarda = GuardaNoAparelho();
+  await guarda.gravar('fila_teste', 'pão');
+  await guarda.gravar('copia_teste', 'some');
+  await guarda.limpar('copia_');
+  debugPrint('ENVIO guardado ${await guarda.ler('fila_teste')} ${await guarda.ler('copia_teste')}');
   // Sem conta Google no celular virtual: só não pode faltar nenhuma peça da janela.
   try {
     await const GoogleDoAparelho().escolherConta().timeout(const Duration(seconds: 25));
@@ -66,4 +83,6 @@ Future<void> main() async {
   } catch (erro) {
     debugPrint('JANELA $erro');
   }
+  await agendarEnvio();
+  debugPrint('ENVIO agendado');
 }

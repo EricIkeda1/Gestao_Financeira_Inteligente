@@ -27,6 +27,8 @@ App em Flutter para controlar receitas e despesas, com banco de dados Neon (Post
 - **Metas** (PRO): quanto juntar, até quando e quanto guardar por mês.
 - **Exportar dados** (PRO): a carteira inteira em Excel (.xlsx) ou SQLite, salva no aparelho ou enviada
   para o Google Drive, e-mail, WhatsApp e outros apps do Android.
+- **Sem internet**: o app abre com a cópia guardada no celular, e dá para lançar, mudar e apagar. Quando a
+  conexão volta, tudo vai para o banco sozinho, mesmo com o app fechado, sem duplicar.
 - **Login** por e-mail e senha ou com o Google. Cada pessoa vê só as carteiras dela e as que foram compartilhadas.
 
 ## Como rodar

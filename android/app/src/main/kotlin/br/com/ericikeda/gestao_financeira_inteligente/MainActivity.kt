@@ -18,8 +18,9 @@ import java.io.File
 /**
  * Serviços para o Dart: instalar a atualização baixada e avisar das próximas
  * (`lib/dados/atualizacao.dart`), entregar a planilha que outro app
- * compartilhou (`lib/importacao/arquivo.dart`), exportar (`Exportacao.kt`) e
- * receber a volta do login com o Google (`RetornoDoGoogle.kt`).
+ * compartilhou (`lib/importacao/arquivo.dart`), exportar (`Exportacao.kt`),
+ * receber a volta do login com o Google (`RetornoDoGoogle.kt`) e enviar o que foi
+ * lançado sem internet (`EnvioPendente.kt`).
  */
 class MainActivity : FlutterActivity() {
     /** Pedido de outro app que ainda não foi entregue. */
@@ -82,6 +83,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        EnvioPendente.appAbriu(this, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gestao/arquivo")
             .setMethodCallHandler { chamada, resposta ->
                 if (chamada.method == "pegar") entregar(resposta) else resposta.notImplemented()
@@ -129,6 +131,11 @@ class MainActivity : FlutterActivity() {
                     resposta.error("atualizacao", erro.message, null)
                 }
             }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        EnvioPendente.appFechou()
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     @Deprecated("O FlutterActivity ainda usa este")
