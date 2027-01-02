@@ -240,7 +240,7 @@ class _TelaMovimentosState extends State<TelaMovimentos> {
 
     final grupos = agruparPorDia(_itens);
     return RefreshIndicator(
-      onRefresh: () => _buscar(limite: _pagina, doInicio: true),
+      onRefresh: () => buscarNovidades(context),
       child: NotificationListener<ScrollNotification>(
         onNotification: (rolagem) {
           if (rolagem.metrics.axis == Axis.vertical &&

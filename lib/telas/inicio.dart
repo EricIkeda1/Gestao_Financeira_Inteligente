@@ -63,11 +63,7 @@ class TelaInicio extends StatelessWidget {
         onRefresh: () async {
           // Puxar para baixo também procura versão nova, para o sino.
           context.atualizacao.verificar(agora: true).ignore();
-          try {
-            await context.repositorio.recarregar();
-          } catch (erro) {
-            if (context.mounted) avisar(context, explicarErro(context, erro));
-          }
+          await buscarNovidades(context);
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),

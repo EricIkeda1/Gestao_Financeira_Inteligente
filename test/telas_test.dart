@@ -120,6 +120,38 @@ void main() {
     expect(na('Nenhum lançamento encontrado.'), findsOneWidget);
   });
 
+  testWidgets('puxar Movimentos busca o que outra pessoa lançou', (tester) async {
+    final repo = await abrirApp(tester);
+    await tester.tap(find.text('Ver todos'));
+    await tester.pumpAndSettle();
+    repo.aindaNoBanco.add(
+      Movimento(
+        id: 'outra',
+        tipo: Tipo.despesa,
+        centavos: 1000,
+        descricao: 'Feira da semana',
+        quando: agoraFixo,
+        categoriaId: 'mercado',
+      ),
+    );
+    final lista = find.descendant(
+      of: find.byType(TelaMovimentos),
+      matching: find.byType(ListView),
+    );
+    await tester.fling(lista.last, const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(TelaMovimentos), matching: find.text('Feira da semana')),
+      findsOneWidget,
+    );
+
+    repo.falharCom = const ErroApp(Falha.semConexao);
+    await tester.fling(lista.last, const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sem conexão'), findsOneWidget);
+    expect(find.text('Feira da semana'), findsWidgets, reason: 'a lista continua na tela');
+  });
+
   testWidgets('lista longa carrega por partes', (tester) async {
     final repo = RepositorioFalso(comDados: false);
     for (var i = 0; i < 120; i++) {

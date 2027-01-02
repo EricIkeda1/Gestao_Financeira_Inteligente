@@ -670,8 +670,16 @@ class RepositorioFalso extends Repositorio {
   @override
   Future<void> preparar() async {}
 
+  /// O que outra pessoa lançou: só aparece quando o app consulta o banco.
+  final aindaNoBanco = <Movimento>[];
+
   @override
-  Future<void> recarregar() async => notifyListeners();
+  Future<void> recarregar() async {
+    _verificar();
+    itens.addAll(aindaNoBanco);
+    aindaNoBanco.clear();
+    notifyListeners();
+  }
 
   @override
   Future<void> usarCarteira(String id) async {

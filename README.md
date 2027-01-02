@@ -98,7 +98,7 @@ O app guarda no celular uma cópia da carteira aberta e uma fila do que foi lan�
 - As telas mostram a cópia, com a fila por cima, e fazem as mesmas contas do banco. Olhar os dados não
   depende da internet nem acorda o banco.
 - A cópia é conferida ao abrir o app, se a última vez já faz 15 minutos ou se o dia virou, e sempre que a
-  pessoa puxa a tela Início. Só vêm os meses que mudaram.
+  pessoa puxa a tela. Só vêm os meses que mudaram.
 - Quando a conexão volta, a fila é enviada. Com o app fechado, quem acorda o envio é o Android
   (`EnvioPendente.kt`).
 - O número de cada lançamento nasce no celular. Por isso, enviar de novo o que já tinha chegado não duplica.

@@ -139,6 +139,15 @@ class _CarregadorState<T> extends State<Carregador<T>> {
   }
 }
 
+/// Puxar a tela consulta o banco na hora, sem esperar o prazo da cópia do aparelho.
+Future<void> buscarNovidades(BuildContext context) async {
+  try {
+    await context.repositorio.recarregar();
+  } catch (erro) {
+    if (context.mounted) avisar(context, explicarErro(context, erro));
+  }
+}
+
 /// Aviso centralizado para telas vazias e erros.
 class Recado extends StatelessWidget {
   const Recado({super.key, required this.icone, required this.texto, this.botao, this.aoTocar});
