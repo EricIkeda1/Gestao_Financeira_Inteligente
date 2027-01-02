@@ -88,6 +88,28 @@ na_frente() { adb shell dumpsys activity activities | grep -m1 -E "ResumedActivi
 adb install -r "$exportador"
 adb logcat -c
 adb shell am start -W -n "$app/.MainActivity"
+# Login com o Google: os dois endereços de volta abrem o app que já estava aberto.
+esperar_google() {
+  for _ in $(seq 30); do
+    if adb logcat -d -s flutter | grep "GOOGLE $1"; then return; fi
+    sleep 1
+  done
+  na_frente
+  adb logcat -d -s flutter ActivityTaskManager | tail -15
+  falhar "o login com o Google não chegou em: $1"
+}
+esperar_google esperando
+antes=$(adb shell pidof "$app")
+for endereco in "gestaofinanceira://entrar?x=1" "https://gestaofinanceirainteligente.vercel.app/entrar?x=2"; do
+  adb shell input keyevent KEYCODE_HOME
+  adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE \
+    -d "'$endereco'" -p "$app"
+  esperar_google "voltou $endereco"
+done
+[ "$(adb logcat -d -s flutter | grep -c 'GOOGLE esperando')" = 1 ] || falhar "o login com o Google abriu o app duas vezes"
+[ "$antes" = "$(adb shell pidof "$app")" ] || falhar "o app reiniciou na volta do Google"
+aberto "a volta do login com o Google"
+
 esperar_aviso destinos
 pasta=$(mktemp -d)
 for formato in excel sqlite; do
@@ -122,25 +144,3 @@ for destino in $(adb logcat -d -s flutter | sed -n 's/.*EXPORTAR destinos //p' |
   case "$aberta" in *"cmp=$app_certo"*) echo "ok: abriu direto em $destino" ;; *) falhar "não abriu direto em $destino" ;; esac
 done
 esperar_aviso fim
-
-# Login com o Google: os dois endereços de volta abrem o app que já estava aberto.
-esperar_google() {
-  for _ in $(seq 30); do
-    if adb logcat -d -s flutter | grep "GOOGLE $1"; then return; fi
-    sleep 1
-  done
-  na_frente
-  adb logcat -d -s flutter ActivityTaskManager | tail -15
-  falhar "o login com o Google não chegou em: $1"
-}
-esperar_google esperando
-antes=$(adb shell pidof "$app")
-for endereco in "gestaofinanceira://entrar?x=1" "https://gestaofinanceirainteligente.vercel.app/entrar?x=2"; do
-  adb shell input keyevent KEYCODE_HOME
-  adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE \
-    -d "'$endereco'" -p "$app"
-  esperar_google "voltou $endereco"
-done
-[ "$(adb logcat -d -s flutter | grep -c 'GOOGLE esperando')" = 1 ] || falhar "o login com o Google abriu o app duas vezes"
-[ "$antes" = "$(adb shell pidof "$app")" ] || falhar "o app reiniciou na volta do Google"
-aberto "a volta do login com o Google"

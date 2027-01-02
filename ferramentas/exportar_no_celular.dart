@@ -29,6 +29,18 @@ Future<void> main() async {
     categorias: [(nome: 'Mercado', tipo: Tipo.despesa)],
     contas: [(nome: 'Carteira', saldo: -12345), (nome: 'Banco', saldo: 5000)],
   );
+  // A volta do login com o Google: o script abre o endereço como o navegador faria.
+  debugPrint('GOOGLE esperando');
+  var voltas = 0;
+  for (var i = 0; i < 90 && voltas < 2; i++) {
+    final volta = await const GoogleDoAparelho().retorno();
+    if (volta != null) {
+      voltas++;
+      debugPrint('GOOGLE voltou $volta');
+    }
+    await Future<void>.delayed(const Duration(seconds: 1));
+  }
+
   ArquivoPronto arquivo(Formato f) => prepararArquivo(dados, f, hoje: DateTime(2026, 1, 31));
 
   const entrega = Entrega();
@@ -47,11 +59,4 @@ Future<void> main() async {
     debugPrint('EXPORTAR direto ${destino.name}');
   }
   debugPrint('EXPORTAR fim');
-  // A volta do login com o Google: o script abre o endereço como o navegador faria.
-  debugPrint('GOOGLE esperando');
-  for (var i = 0; i < 40; i++) {
-    final volta = await const GoogleDoAparelho().retorno();
-    if (volta != null) debugPrint('GOOGLE voltou $volta');
-    await Future<void>.delayed(const Duration(seconds: 1));
-  }
 }

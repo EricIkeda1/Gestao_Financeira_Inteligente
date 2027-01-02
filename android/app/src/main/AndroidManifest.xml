@@ -31,25 +31,6 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Os endereços abaixo são lidos pelo próprio app, e não como telas do Flutter. -->
-            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
-            <!-- A volta do login com o Google. O site confirma que o app é dele em
-                 /.well-known/assetlinks.json; o segundo endereço é o botão da página. -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data
-                    android:scheme="https"
-                    android:host="gestaofinanceirainteligente.vercel.app"
-                    android:path="/entrar"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="gestaofinanceira" android:host="entrar"/>
-            </intent-filter>
             <!-- "Compartilhar" e "Abrir com" de planilhas e extratos. -->
             <intent-filter android:label="@string/importar">
                 <action android:name="android.intent.action.SEND"/>
@@ -84,6 +65,30 @@
             android:name=".AvisoDeVersao"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- A volta do login com o Google. O site confirma que o app é dele em
+             /.well-known/assetlinks.json; o segundo endereço é o botão da página. -->
+        <activity
+            android:name=".RetornoDoGoogle"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="https"
+                    android:host="gestaofinanceirainteligente.vercel.app"
+                    android:path="/entrar"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="gestaofinanceira" android:host="entrar"/>
+            </intent-filter>
+        </activity>
         <receiver
             android:name=".DesligarAviso"
             android:exported="false" />
